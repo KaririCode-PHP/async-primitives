@@ -7,13 +7,15 @@ namespace KaririCode\AsyncPrimitives\Process;
 use KaririCode\AsyncPrimitives\Exception\ProcessSignalException;
 
 /**
- * POSIX signal handler with composable listener registration.
+ * Lets several listeners share a POSIX signal: the first on() for a signal
+ * installs one pcntl handler, and every listener registered for it runs, in
+ * registration order, when it arrives.
  *
- * Requires ext-pcntl; degrades gracefully when unavailable.
- *
- * Preconditions: needs ext-pcntl (ProcessSignalException otherwise). It
- * turns on asynchronous signals for the whole process, and listeners run in
- * the middle of whatever code is executing — keep them to setting flags.
+ * Preconditions: needs ext-pcntl; SIGKILL and SIGSTOP cannot be caught, and
+ * a number outside the platform's range is no signal — on() refuses all
+ * three with ProcessSignalException (1400) instead of letting PHP end the
+ * process. Listeners run in the middle of whatever code is executing (async
+ * signals), so keep them to setting flags.
  *
  * Thread-safety: one handler per process: installing a listener replaces any
  * other pcntl handler for that signal.
@@ -30,6 +32,11 @@ use KaririCode\AsyncPrimitives\Exception\ProcessSignalException;
  *         ->on(SIGHUP, static fn () => $config->reload())
  *         ->on(SIGUSR1, static fn () => $logger->info('alive'));
  *
+ * References: ADR-007 (Exceptions and the AP code block); PHP manual,
+ * pcntl_signal() and pcntl_async_signals(); signal(7).
+ *
+ * @see https://www.php.net/manual/en/function.pcntl-signal.php
+ *
  * @since 4.0.0
  */
 final class SignalHandler
@@ -37,18 +44,13 @@ final class SignalHandler
     /** @var array<int, list<callable(int): void>> */
     private array $listeners = [];
 
-    private bool $registered = false;
-
     /**
      * Register a listener for a POSIX signal.
      *
-     * Multiple listeners per signal are supported and called in
-     * registration order.
+     * @param int                 $signal   SIGTERM, SIGINT, SIGHUP, etc.
+     * @param callable(int): void $listener Receives the signal number
      *
-     * @param int                  $signal   SIGTERM, SIGINT, SIGHUP, etc.
-     * @param callable(int): void  $listener Receives the signal number
-     *
-     * @throws ProcessSignalException When ext-pcntl is unavailable
+     * @throws ProcessSignalException When ext-pcntl is unavailable or the signal cannot be caught
      */
     public function on(int $signal, callable $listener): self
     {
@@ -56,17 +58,33 @@ final class SignalHandler
             throw ProcessSignalException::registrationFailed($signal, 'ext-pcntl is not available');
         }
 
-        $this->listeners[$signal][] = $listener;
-
-        if (!$this->registered) {
-            $this->installDispatching();
+        if (!isset($this->listeners[$signal])) {
+            $this->install($signal);
         }
 
-        pcntl_signal($signal, function (int $signo): void {
-            $this->dispatch($signo);
-        });
+        $this->listeners[$signal][] = $listener;
 
         return $this;
+    }
+
+    private function install(int $signal): void
+    {
+        // PHP ends the process with a fatal error rather than report these two
+        if ($signal === \SIGKILL || $signal === \SIGSTOP) {
+            throw ProcessSignalException::registrationFailed($signal, 'SIGKILL and SIGSTOP cannot be caught');
+        }
+
+        try {
+            $installed = pcntl_signal($signal, $this->dispatch(...));
+        } catch (\ValueError) {
+            throw ProcessSignalException::registrationFailed($signal, 'not a signal number on this platform');
+        }
+
+        if (!$installed) {
+            throw ProcessSignalException::registrationFailed($signal);
+        }
+
+        pcntl_async_signals(true);
     }
 
     /**
@@ -77,17 +95,5 @@ final class SignalHandler
         foreach ($this->listeners[$signal] ?? [] as $listener) {
             $listener($signal);
         }
-    }
-
-    /**
-     * Enable async signal dispatching via pcntl_async_signals().
-     */
-    private function installDispatching(): void
-    {
-        if (\function_exists('pcntl_async_signals')) {
-            pcntl_async_signals(true);
-        }
-
-        $this->registered = true;
     }
 }

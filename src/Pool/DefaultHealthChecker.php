@@ -8,18 +8,26 @@ use KaririCode\AsyncPrimitives\Contract\HealthChecker;
 use KaririCode\AsyncPrimitives\Contract\PoolableResource;
 
 /**
- * Default health checker that delegates to the resource itself.
+ * Asks the resource itself (isHealthy()), and counts a check that throws as
+ * unhealthy, so a broken resource is closed instead of breaking acquire().
  *
- * Catches any exception thrown by the resource during the health
- * check and treats it as unhealthy.
+ * Preconditions: none beyond PoolableResource's: isHealthy() is cheap.
+ *
+ * Thread-safety: stateless; one instance serves every pool.
+ *
+ * Side effects: whatever the resource's isHealthy() does (a ping, a cheap
+ * query).
  *
  * Example:
  *
  *     use KaririCode\AsyncPrimitives\Pool\DefaultHealthChecker;
  *     use KaririCode\AsyncPrimitives\Pool\GenericPool;
  *
- *     // Asks the resource itself (isHealthy()); a check that throws counts as unhealthy
  *     $pool = new GenericPool(static fn (): DatabaseConnection => DatabaseConnection::open($dsn), healthChecker: new DefaultHealthChecker());
+ *
+ * References: ADR-010 (Pool lending rules).
+ *
+ * @see https://commons.apache.org/proper/commons-pool/
  *
  * @since 4.0.0
  */

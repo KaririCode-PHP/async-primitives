@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace KaririCode\AsyncPrimitives\Integration;
 
-use KaririCode\AsyncPrimitives\Contract\BackoffStrategy;
 use KaririCode\AsyncPrimitives\Contract\MetricsCollector;
+use KaririCode\AsyncPrimitives\Contract\PoolableResource;
 use KaririCode\AsyncPrimitives\Monitor\InMemoryMetricsCollector;
 use KaririCode\AsyncPrimitives\Pool\GenericPool;
 use KaririCode\AsyncPrimitives\Pool\PoolConfiguration;
+use KaririCode\AsyncPrimitives\Retry\BackoffRetryPolicy;
 use KaririCode\AsyncPrimitives\Retry\ExponentialBackoff;
 use KaririCode\AsyncPrimitives\Retry\RetryConfiguration;
 use KaririCode\AsyncPrimitives\Retry\RetryExecutor;
@@ -16,15 +17,21 @@ use KaririCode\AsyncPrimitives\Timeout\TimeoutConfiguration;
 use KaririCode\AsyncPrimitives\Timeout\TimeoutExecutor;
 
 /**
- * Facade composing retry + pool + timeout + metrics into a single
- * entry point for ARFA 1.3-compliant async operations.
+ * One entry point for resilient I/O: retries with backoff, a time limit on
+ * each attempt and metrics per operation (a success or failure counter and
+ * the latency of the whole sequence), built once at bootstrap and reused.
  *
- * Each ecosystem component can construct one ArfaBridge at bootstrap
- * and reuse it for all resilient I/O.
+ * Preconditions: operation names are low-cardinality (they name metric
+ * series). Each attempt runs under the per-call limit when one is given,
+ * else under the TimeoutConfiguration passed to the constructor, else
+ * without a limit.
+ *
+ * Thread-safety: holds immutable configuration and a shared collector; one
+ * instance serves the process's fibers.
  *
  * Side effects: runs the operation with retries (blocking waits) under the
- * configured timeout, and records success and failure counters and latency
- * in its MetricsCollector.
+ * time limit, and records success and failure counters and latency in its
+ * MetricsCollector.
  *
  * Example:
  *
@@ -35,34 +42,34 @@ use KaririCode\AsyncPrimitives\Timeout\TimeoutExecutor;
  *     $bridge = new ArfaBridge(new RetryConfiguration(new ExponentialBackoff(), maxAttempts: 3));
  *     $rates = $bridge->execute('rates.fetch', static fn (): array => $client->fetchRates(), timeoutSec: 2.0);
  *
+ * References: ADR-004 (Contract Retry Policy); ADR-006 (Time and
+ * Randomness); ADR-009 (Timeouts).
+ *
+ * @see https://resilience4j.readme.io/docs/retry
+ *
  * @since 4.0.0
  */
-final class ArfaBridge
+final readonly class ArfaBridge
 {
-    private readonly RetryExecutor $retryExecutor;
-    private readonly TimeoutExecutor $timeoutExecutor;
+    private RetryConfiguration $retry;
 
-    private readonly int $maxAttempts;
+    private BackoffRetryPolicy $policy;
+
+    private ?TimeoutExecutor $timeouts;
 
     /**
-     * @param RetryConfiguration|null $retry backoff, attempt budget and retriable predicate
+     * @param RetryConfiguration|null   $retry   backoff, attempt budget and retriable predicate
+     *                                           (exponential backoff, 3 attempts when null)
+     * @param TimeoutConfiguration|null $timeout limit for every attempt; null for none
      */
     public function __construct(
         ?RetryConfiguration $retry = null,
         ?TimeoutConfiguration $timeout = null,
-        public readonly MetricsCollector $metrics = new InMemoryMetricsCollector(),
+        public MetricsCollector $metrics = new InMemoryMetricsCollector(),
     ) {
-        $retry ??= new RetryConfiguration(new ExponentialBackoff());
-        $this->maxAttempts = $retry->maxAttempts;
-
-        $this->retryExecutor = new RetryExecutor(
-            backoff: $retry->backoff,
-            isRetriable: $retry->shouldRetry(...),
-        );
-
-        $this->timeoutExecutor = new TimeoutExecutor(
-            config: $timeout ?? new TimeoutConfiguration(),
-        );
+        $this->retry = $retry ?? new RetryConfiguration(new ExponentialBackoff());
+        $this->policy = new BackoffRetryPolicy($this->retry);
+        $this->timeouts = $timeout === null ? null : new TimeoutExecutor($timeout);
     }
 
     /**
@@ -70,10 +77,10 @@ final class ArfaBridge
      *
      * @template TResult
      *
-     * @param string             $operationName For metrics labeling
+     * @param string              $operationName For metrics labeling
      * @param callable(): TResult $operation
-     * @param int|null           $maxAttempts   Overrides constructor default
-     * @param float|null         $timeoutSec    Per-attempt timeout; null = use config
+     * @param int|null            $maxAttempts   Overrides the configured budget
+     * @param float|null          $timeoutSec    Per-attempt limit; null = the configured one, if any
      *
      * @return TResult
      */
@@ -83,35 +90,26 @@ final class ArfaBridge
         ?int $maxAttempts = null,
         ?float $timeoutSec = null,
     ): mixed {
-        $start = (int) hrtime(true);
+        $started = (int) hrtime(true);
 
         try {
-            $wrapped = $timeoutSec !== null
-                ? fn() => $this->timeoutExecutor->execute($operation, $timeoutSec)
-                : $operation;
-
-            $result = $this->retryExecutor->execute(
-                $wrapped,
-                $maxAttempts ?? $this->maxAttempts,
-            );
-
-            $this->metrics->increment("{$operationName}.success");
+            $result = RetryExecutor::run($this->attempt($operation, $timeoutSec), $this->policy($maxAttempts));
+            $this->metrics->increment($operationName . '.success');
 
             return $result;
         } catch (\Throwable $throwable) {
-            $this->metrics->increment("{$operationName}.failure");
+            $this->metrics->increment($operationName . '.failure');
 
             throw $throwable;
         } finally {
-            $elapsed = ((int) hrtime(true) - $start) / 1_000_000;
-            $this->metrics->recordLatency($operationName, $elapsed);
+            $this->metrics->recordLatency($operationName, (float) ((int) hrtime(true) - $started) / 1e6);
         }
     }
 
     /**
-     * Create a pre-configured pool wrapped with metrics.
+     * Build a GenericPool from a factory; the pool keeps its own statistics.
      *
-     * @template TResource of \KaririCode\AsyncPrimitives\Contract\PoolableResource
+     * @template TResource of PoolableResource
      *
      * @param callable(): TResource $factory
      * @return GenericPool<TResource>
@@ -126,4 +124,28 @@ final class ArfaBridge
         );
     }
 
+    /**
+     * @template TResult
+     *
+     * @param callable(): TResult $operation
+     *
+     * @return callable(): TResult
+     */
+    private function attempt(callable $operation, ?float $timeoutSec): callable
+    {
+        $timeouts = $timeoutSec === null ? $this->timeouts : ($this->timeouts ?? new TimeoutExecutor());
+
+        if ($timeouts === null) {
+            return $operation;
+        }
+
+        return /** @return TResult */ static fn() => $timeouts->execute($operation, $timeoutSec);
+    }
+
+    private function policy(?int $maxAttempts): BackoffRetryPolicy
+    {
+        return $maxAttempts === null
+            ? $this->policy
+            : new BackoffRetryPolicy(new RetryConfiguration($this->retry->backoff, $maxAttempts, $this->retry->shouldRetry(...)));
+    }
 }

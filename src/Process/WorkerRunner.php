@@ -6,23 +6,22 @@ namespace KaririCode\AsyncPrimitives\Process;
 
 use KaririCode\AsyncPrimitives\Contract\AsyncRuntime;
 use KaririCode\AsyncPrimitives\EventLoop\RuntimeRegistry;
+use KaririCode\AsyncPrimitives\Exception\InvalidConfigurationException;
 use KaririCode\AsyncPrimitives\Monitor\ThroughputCalculator;
 
 /**
- * Generic long-running worker loop with signal-aware shutdown.
- *
- * Wraps the boilerplate of a daemon-style PHP process: loop, sleep,
- * signal dispatch, metrics, and max-iteration guard.
- *
- * ARFA 1.3 P3 (Adaptive Context Awareness): adapts sleep interval
- * based on idle detection.
+ * The loop of a daemon-style PHP process: call the tick, pause, repeat,
+ * until the tick returns false, the iteration limit is reached or a
+ * shutdown is requested (SIGTERM, SIGINT or requestShutdown()), and count
+ * the ticks per second.
  *
  * Preconditions: run() blocks; the tick receives the iteration number and
- * returns false to stop; sleepMs is in milliseconds and maxIterations: 0
- * means no limit; SIGTERM or SIGINT stops it between ticks.
+ * returns false to stop; sleepMs (milliseconds) and maxIterations are 0 or
+ * more (InvalidConfigurationException 1450 otherwise), and maxIterations: 0
+ * means no limit. A shutdown is seen between ticks, never inside one.
  *
- * Thread-safety: one run() at a time per instance; while it runs, it owns
- * the process's shutdown signals.
+ * Thread-safety: one run() at a time per instance; its GracefulShutdown owns
+ * the process's SIGTERM and SIGINT from construction.
  *
  * Side effects: run() blocks, calling the tick in a loop and pausing between
  * iterations through the runtime, until requestShutdown() or a shutdown
@@ -39,6 +38,11 @@ use KaririCode\AsyncPrimitives\Monitor\ThroughputCalculator;
  *         return true; // false stops the runner
  *     });
  *     printf("%.1f ticks/s\n", $runner->throughput->opsPerSecond());
+ *
+ * References: ADR-003 (Position in the dependency graph); Kubernetes, "Pod
+ * Lifecycle: termination of Pods".
+ *
+ * @see https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-termination
  *
  * @since 4.0.0
  */
@@ -57,6 +61,12 @@ final class WorkerRunner
         ?AsyncRuntime $runtime = null,
         ?GracefulShutdown $shutdown = null,
     ) {
+        match (true) {
+            $sleepMs < 0 => throw InvalidConfigurationException::invalidValue('sleepMs', 'must be >= 0'),
+            $maxIterations < 0 => throw InvalidConfigurationException::invalidValue('maxIterations', 'must be >= 0 (0 means no limit)'),
+            default => null,
+        };
+
         $this->runtime = $runtime ?? (new RuntimeRegistry())->detect();
         $this->shutdown = $shutdown ?? new GracefulShutdown();
         $this->throughput = new ThroughputCalculator();
@@ -79,11 +89,7 @@ final class WorkerRunner
             $continue = $tick($this->iterations);
             $this->throughput->record();
 
-            if ($continue === false) {
-                break;
-            }
-
-            if ($this->maxIterations > 0 && $this->iterations >= $this->maxIterations) {
+            if ($continue === false || ($this->maxIterations > 0 && $this->iterations >= $this->maxIterations)) {
                 break;
             }
 

@@ -4,17 +4,24 @@ declare(strict_types=1);
 
 namespace KaririCode\AsyncPrimitives\Promise;
 
-use KaririCode\AsyncPrimitives\Contract\BackoffStrategy;
+use KaririCode\AsyncPrimitives\Retry\BackoffRetryPolicy;
 use KaririCode\AsyncPrimitives\Retry\ExponentialBackoff;
 use KaririCode\AsyncPrimitives\Retry\RetryConfiguration;
 use KaririCode\AsyncPrimitives\Retry\RetryExecutor;
 
 /**
- * Convenience class: wraps any callable with retry + optional timeout.
+ * Retries with an optional time limit on each attempt, in one call: the
+ * retry loop of RetryExecutor around PromiseTimeout.
  *
- * Combines RetryExecutor with PromiseTimeout in a single fluent call.
+ * Preconditions: the time limit applies to each attempt, not to the whole
+ * sequence; a TimeoutException is a Runtime failure, so the default
+ * classification retries it — pass a predicate when the operation must not
+ * run twice.
  *
- * References: ADR-004 (Contract Retry Policy).
+ * Thread-safety: stateless; see RetryConfiguration for the backoff.
+ *
+ * Side effects: runs the operation up to maxAttempts times, blocks between
+ * attempts and arms SIGALRM per attempt when a limit is given.
  *
  * Example:
  *
@@ -28,6 +35,11 @@ use KaririCode\AsyncPrimitives\Retry\RetryExecutor;
  *         timeoutSec: 2.0, // per attempt
  *     );
  *
+ * References: ADR-004 (Contract Retry Policy); ADR-009 (Timeouts); ADR-003
+ * (callables, not promise types).
+ *
+ * @see https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/
+ *
  * @since 4.0.0
  */
 final class PromiseRetry
@@ -35,25 +47,29 @@ final class PromiseRetry
     /**
      * Run an operation with retries and an optional per-attempt timeout.
      *
-     * @param RetryConfiguration|null $retry backoff, attempt budget and retriable predicate
-     *                                       (exponential backoff, 3 attempts when null)
+     * @template TResult
+     *
+     * @param callable(): TResult     $operation
+     * @param RetryConfiguration|null $retry     backoff, attempt budget and retriable predicate
+     *                                           (exponential backoff, 3 attempts when null)
+     *
+     * @return TResult
      */
     public static function execute(
         callable $operation,
         ?RetryConfiguration $retry = null,
         ?float $timeoutSec = null,
     ): mixed {
-        $retry ??= new RetryConfiguration(new ExponentialBackoff());
+        $policy = new BackoffRetryPolicy($retry ?? new RetryConfiguration(new ExponentialBackoff()));
 
-        $wrappedOperation = $timeoutSec !== null
-            ? static fn(): mixed => PromiseTimeout::withTimeout($operation, $timeoutSec)
-            : $operation;
+        if ($timeoutSec === null) {
+            return RetryExecutor::run($operation, $policy);
+        }
 
-        $executor = new RetryExecutor(
-            backoff: $retry->backoff,
-            isRetriable: $retry->shouldRetry(...),
+        return RetryExecutor::run(
+            /** @return TResult */
+            static fn() => PromiseTimeout::withTimeout($operation, $timeoutSec),
+            $policy,
         );
-
-        return $executor->execute($wrappedOperation, $retry->maxAttempts);
     }
 }

@@ -5,34 +5,44 @@ declare(strict_types=1);
 namespace KaririCode\AsyncPrimitives\Retry;
 
 use KaririCode\AsyncPrimitives\Contract\BackoffStrategy;
+use KaririCode\AsyncPrimitives\Exception\InvalidConfigurationException;
 use Random\Randomizer;
 
 /**
- * Backoff with configurable jitter strategy.
+ * Randomised waits, so clients that failed together retry at different
+ * times. With cap = min(maxDelay, baseDelay × 2^(attempt − 1)):
  *
- * Supports three jitter modes (per AWS Architecture Blog):
+ *     Full:          random(0, cap)
+ *     Equal:         cap/2 + random(0, cap/2)
+ *     Decorrelated:  min(maxDelay, random(baseDelay, previous × 3))
  *
- *   Full:         delay = random(0, min(maxDelay, baseDelay × 2^attempt))
- *   Equal:        half  = delay / 2; delay = half + random(0, half)
- *   Decorrelated: delay = random(baseDelay, previousDelay × 3)
+ * Every delay is then held between 1 ms and maxDelayMs.
  *
- * Decorrelated jitter provides the best thundering-herd mitigation
- * in benchmarks, but full jitter gives the most uniform distribution.
- *
- * Preconditions: delays are in milliseconds and $attempt starts at 1; in
- * Decorrelated mode a delay depends on the previous call, so calls must come
- * in attempt order.
+ * Preconditions: baseDelayMs ≥ 0 and maxDelayMs ≥ baseDelayMs, or the
+ * constructor throws InvalidConfigurationException (1450). $attempt below 1
+ * counts as 1. In Decorrelated mode a delay depends on the previous one, so
+ * calls come in attempt order; attempt 1 starts a new sequence from
+ * baseDelayMs.
  *
  * Thread-safety: Full and Equal modes keep no state; Decorrelated remembers
- * the previous delay, so give each retry sequence its own instance.
+ * the previous delay, so concurrent retry sequences need their own instance.
+ *
+ * Side effects: draws from the injected Randomizer; Decorrelated mode
+ * records the delay it returned.
  *
  * Example:
  *
  *     use KaririCode\AsyncPrimitives\Retry\JitteredBackoff;
  *     use KaririCode\AsyncPrimitives\Retry\JitterMode;
  *
- *     // Full jitter keeps synchronized clients from retrying together (Brooker 2015)
  *     $backoff = new JitteredBackoff(baseDelayMs: 100, maxDelayMs: 30_000, mode: JitterMode::Full);
+ *     $wait = $backoff->calculateDelay(4); // between 1 and 800 ms
+ *
+ * References: ADR-004 (Contract Retry Policy); ADR-006 (Time and
+ * Randomness); Brooker, "Exponential Backoff And Jitter", AWS Architecture
+ * Blog (2015).
+ *
+ * @see https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/
  *
  * @since 4.0.0
  */
@@ -46,22 +56,28 @@ final class JitteredBackoff implements BackoffStrategy
         private readonly JitterMode $mode = JitterMode::Full,
         private readonly Randomizer $randomizer = new Randomizer(),
     ) {
-        $this->previousDelay = $this->baseDelayMs;
+        match (true) {
+            $baseDelayMs < 0 => throw InvalidConfigurationException::invalidValue('baseDelayMs', 'must be >= 0'),
+            $maxDelayMs < $baseDelayMs => throw InvalidConfigurationException::invalidValue('maxDelayMs', 'must be >= baseDelayMs'),
+            default => null,
+        };
+
+        $this->previousDelay = $baseDelayMs;
     }
 
     #[\Override]
     public function calculateDelay(int $attempt): int
     {
+        $attempt = max(1, $attempt);
         $delay = match ($this->mode) {
-            JitterMode::Full => $this->fullJitter($attempt),
-            JitterMode::Equal => $this->equalJitter($attempt),
-            JitterMode::Decorrelated => $this->decorrelatedJitter(),
+            JitterMode::Full => $this->randomizer->getInt(0, $this->cap($attempt)),
+            JitterMode::Equal => $this->equalJitter($this->cap($attempt)),
+            JitterMode::Decorrelated => $this->decorrelatedJitter($attempt),
         };
 
-        $delay = min($delay, $this->maxDelayMs);
         $this->previousDelay = $delay;
 
-        return max(1, $delay);
+        return min(max(1, $delay), $this->maxDelayMs);
     }
 
     #[\Override]
@@ -70,25 +86,23 @@ final class JitteredBackoff implements BackoffStrategy
         return true;
     }
 
-    // ── Jitter Algorithms ────────────────────────────────────────────────
-
-    private function fullJitter(int $attempt): int
+    /** min(maxDelay, baseDelay × 2^(attempt − 1)), computed in floats so it cannot overflow. */
+    private function cap(int $attempt): int
     {
-        $cap = (int) min($this->maxDelayMs, $this->baseDelayMs * (2 ** ($attempt - 1)));
-
-        return $this->randomizer->getInt(0, $cap);
+        return (int) min((float) $this->maxDelayMs, (float) $this->baseDelayMs * 2.0 ** (float) ($attempt - 1));
     }
 
-    private function equalJitter(int $attempt): int
+    private function equalJitter(int $cap): int
     {
-        $cap = (int) min($this->maxDelayMs, $this->baseDelayMs * (2 ** ($attempt - 1)));
-        $half = (int) ($cap / 2);
+        $half = intdiv($cap, 2);
 
-        return $half + $this->randomizer->getInt(0, max(1, $half));
+        return $half + $this->randomizer->getInt(0, $cap - $half);
     }
 
-    private function decorrelatedJitter(): int
+    private function decorrelatedJitter(int $attempt): int
     {
-        return $this->randomizer->getInt($this->baseDelayMs, min($this->maxDelayMs, $this->previousDelay * 3));
+        $previous = $attempt === 1 ? $this->baseDelayMs : $this->previousDelay;
+
+        return min($this->maxDelayMs, $this->randomizer->getInt($this->baseDelayMs, max($this->baseDelayMs, $previous * 3)));
     }
 }

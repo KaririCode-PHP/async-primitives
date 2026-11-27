@@ -7,14 +7,14 @@ namespace KaririCode\AsyncPrimitives\EventLoop;
 use KaririCode\AsyncPrimitives\Contract\AsyncRuntime;
 
 /**
- * Synchronous (native) PHP runtime fallback.
- *
- * Uses usleep() for delays and requires ext-pcntl for signals.
- * Always available regardless of async extensions.
+ * The runtime of plain PHP, without a loop or coroutines: it waits with
+ * usleep() and runs a timer inline once its delay has passed. Always
+ * available, so RuntimeRegistry falls back to it.
  *
  * Preconditions: sleep() and delay() block the whole process, in
- * milliseconds; delay() runs the callback inline after the wait, and
- * cancel() can stop it only from a signal handler that interrupts that wait.
+ * milliseconds, and a time of 0 or less does not wait; delay() runs the
+ * callback inline after the wait, and cancel() can stop it only from a
+ * signal handler that runs during that wait.
  *
  * Thread-safety: process-wide by nature: there is no loop to share; its
  * pending-timer bookkeeping lives in the instance.
@@ -30,13 +30,18 @@ use KaririCode\AsyncPrimitives\Contract\AsyncRuntime;
  *     $runtime = new NativeRuntime();
  *     $runtime->sleep(250); // blocks the process for 250 ms: there is no loop to yield to
  *
+ * References: ADR-003 (Position in the dependency graph); PHP manual,
+ * usleep().
+ *
+ * @see https://www.php.net/manual/en/function.usleep.php
+ *
  * @since 4.0.0
  */
 final class NativeRuntime implements AsyncRuntime
 {
     private int $timerCounter = 0;
 
-    /** @var array<int, callable> */
+    /** @var array<int, int> Timers whose delay is running: id => id */
     private array $pendingTimers = [];
 
     #[\Override]
@@ -66,21 +71,22 @@ final class NativeRuntime implements AsyncRuntime
     #[\Override]
     public function sleep(int $milliseconds): void
     {
-        usleep($milliseconds * 1_000);
+        if ($milliseconds > 0) {
+            usleep($milliseconds * 1_000);
+        }
     }
 
     #[\Override]
     public function delay(int $milliseconds, callable $callback): int
     {
         $id = ++$this->timerCounter;
-        $this->pendingTimers[$id] = $callback;
+        $this->pendingTimers[$id] = $id;
 
-        // Native PHP cannot schedule a true deferred callback without
-        // an event loop, so we execute synchronously after sleeping.
-        usleep($milliseconds * 1_000);
+        // Without a loop there is nothing to defer to: wait, then run inline
+        $this->sleep($milliseconds);
 
         // A signal handler may cancel the timer while usleep() is blocked
-        if ($this->isPending($id)) {
+        if (isset($this->pendingTimers[$id])) {
             unset($this->pendingTimers[$id]);
             $callback();
         }
@@ -89,22 +95,13 @@ final class NativeRuntime implements AsyncRuntime
     }
 
     /**
-     * Cancel a previously scheduled timer.
-     *
-     * In native (non-coroutine) PHP this is a no-op: delay() executes
-     * synchronously, so the callback has already fired by the time a
-     * caller could invoke cancel(). Present for AsyncRuntime contract
-     * compliance and correctness under coroutine runtimes.
+     * Cancel a timer whose delay is still running; only a signal handler
+     * can call this in time, since delay() blocks until the callback runs.
      */
     #[\Override]
     public function cancel(string|int $timerId): void
     {
         unset($this->pendingTimers[(int) $timerId]);
-    }
-
-    private function isPending(int $id): bool
-    {
-        return isset($this->pendingTimers[$id]);
     }
 
     /** @psalm-suppress PropertyNotSetInConstructor virtual: computed by its get hook, nothing is stored */

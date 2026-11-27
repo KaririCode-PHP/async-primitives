@@ -4,44 +4,60 @@ declare(strict_types=1);
 
 namespace KaririCode\AsyncPrimitives\Exception;
 
-use KaririCode\Contract\Exception\Runtime;
+use KaririCode\Exception\RuntimeException;
 
 /**
- * Thrown when an operation exceeds its configured time limit.
+ * An operation went past its time limit: either it was interrupted
+ * (exceeded(), $operationCompleted false), or it could not be interrupted
+ * and finished late (completedLate(), $operationCompleted true, so its
+ * effects happened). The context names the operation for the log.
  *
- * @since 4.0.0
+ * ARFA 1.3: P5 (a deadline as a typed failure). Spec V4.3.3: final, a
+ * kariricode/contract Runtime failure, built by named constructors.
+ *
+ * Preconditions: the context is the application's description of the
+ * operation, never client input.
+ *
+ * Thread-safety: an exception belongs to the call that threw it.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     try {
+ *         $report = $timeouts->execute(static fn (): Report => $builder->build(), 2.0);
+ *     } catch (TimeoutException $e) {
+ *         $e->operationCompleted;   // true: the report was built, too late
+ *     }
+ *
+ * References: KaririCode Spec V4.3.3 §8.4; ADR-007; ADR-009 (Timeouts).
+ *
+ * @see https://github.com/KaririCode-PHP/exception/blob/main/CODE-BLOCKS.md
  */
-final class TimeoutException extends AsyncPrimitivesException implements Runtime
+final class TimeoutException extends RuntimeException
 {
-    /**
-     * @param bool $operationCompleted true when the operation finished late (its effects
-     *                                 happened); false when it was interrupted
-     */
-    private function __construct(
-        string $message,
-        public readonly float $limitSeconds,
-        public readonly bool $operationCompleted = false,
-    ) {
-        parent::__construct($message, 1200);
+    private function __construct(AsyncCode $code, string $message, public readonly float $limitSeconds, public readonly bool $operationCompleted)
+    {
+        parent::__construct($code, $message);
     }
 
     public static function exceeded(float $limitSeconds, string $context = ''): self
     {
-        $message = $context !== ''
-            ? $context
-            : "Operation timed out after {$limitSeconds}s";
-
-        return new self($message, $limitSeconds);
+        return new self(AsyncCode::TimeoutExceeded, sprintf('%s did not finish within %ss and was interrupted.', self::subject($context), self::seconds($limitSeconds)), $limitSeconds, false);
     }
 
-    /**
-     * The operation finished, but after the limit: it could not be interrupted
-     * (no ext-pcntl, inside a Fiber, or below the one-second alarm resolution).
-     */
     public static function completedLate(float $limitSeconds, float $elapsedSeconds, string $context = ''): self
     {
-        $detail = sprintf('finished after %.3fs, over the %ss limit; it was not interrupted', $elapsedSeconds, $limitSeconds);
+        return new self(AsyncCode::CompletedLate, sprintf('%s finished after %.3fs, over the %ss limit; it was not interrupted.', self::subject($context), $elapsedSeconds, self::seconds($limitSeconds)), $limitSeconds, true);
+    }
 
-        return new self($context !== '' ? "{$context} ({$detail})" : "Operation {$detail}", $limitSeconds, true);
+    private static function subject(string $context): string
+    {
+        return $context === '' ? 'The operation' : 'The operation ' . self::quote($context);
+    }
+
+    private static function seconds(float $seconds): string
+    {
+        return rtrim(rtrim(sprintf('%.3F', $seconds), '0'), '.');
     }
 }

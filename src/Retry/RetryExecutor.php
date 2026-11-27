@@ -10,15 +10,25 @@ use KaririCode\AsyncPrimitives\Exception\RetryFailedException;
 use KaririCode\Contract\Resilience\RetryPolicy;
 
 /**
- * Generic retry executor with pluggable backoff.
+ * The retry loop: calls the operation, asks a RetryPolicy whether to call
+ * again and how long to wait, and waits. execute() runs it with this
+ * executor's backoff and classification; run() takes any implementation of
+ * kariricode/contract's RetryPolicy.
  *
- * Used by 7+ ecosystem components for resilient operation execution.
- * Overhead per retry: ~0.1 ms; memory per retry: ~256 bytes.
+ * A failure that is not worth retrying (a Validation failure, a TypeError)
+ * propagates as it was thrown, so an edge still maps its family; a retriable
+ * failure that outlasts the budget ends in RetryFailedException (1000),
+ * whose previous is the last failure.
+ *
+ * Preconditions: maxAttempts is at least 1 (InvalidConfigurationException
+ * 1450 otherwise); a policy is stateless, as the contract requires, and
+ * returns a delay of 0 or more (a negative one is treated as 0).
+ *
+ * Thread-safety: holds its backoff and predicate only; one instance serves
+ * concurrent callers unless the backoff is decorrelated jitter.
  *
  * Side effects: runs the operation repeatedly and blocks between attempts
- * with usleep(); under an event loop, prefer PromiseRetry.
- *
- * References: ADR-004 (Contract Retry Policy).
+ * with usleep(); under an event loop, wait on a timer instead.
  *
  * Example:
  *
@@ -28,20 +38,25 @@ use KaririCode\Contract\Resilience\RetryPolicy;
  *     $retry = new RetryExecutor(new ExponentialBackoff(baseDelayMs: 100, maxDelayMs: 2_000));
  *     $rates = $retry->execute(static fn (): array => $client->fetchRates(), maxAttempts: 4); // RetryFailedException after 4 failures
  *
+ * References: ADR-004 (Contract Retry Policy); kariricode/contract
+ * Resilience\RetryPolicy.
+ *
+ * @see https://resilience4j.readme.io/docs/retry
+ *
  * @since 4.0.0
  * @implements RetryStrategy<mixed>
  */
-final class RetryExecutor implements RetryStrategy
+final readonly class RetryExecutor implements RetryStrategy
 {
     /** @var \Closure(\Throwable): bool */
-    private readonly \Closure $isRetriable;
+    private \Closure $isRetriable;
 
     /**
-     * @param BackoffStrategy                  $backoff     Delay strategy
-     * @param null|callable(\Throwable): bool  $isRetriable Predicate; null = RetryConfiguration::isTransient()
+     * @param BackoffStrategy                 $backoff     Delay strategy
+     * @param null|callable(\Throwable): bool $isRetriable Predicate; null = RetryConfiguration::isTransient()
      */
     public function __construct(
-        private readonly BackoffStrategy $backoff,
+        private BackoffStrategy $backoff,
         ?callable $isRetriable = null,
     ) {
         $this->isRetriable = $isRetriable !== null ? $isRetriable(...) : RetryConfiguration::isTransient(...);
@@ -71,7 +86,15 @@ final class RetryExecutor implements RetryStrategy
      * whether and when to call again, this method counts the calls and waits
      * (the decorator role the contract assigns to the caller).
      *
-     * @throws RetryFailedException when the policy stops; the last failure is its previous
+     * @template TResult
+     *
+     * @param callable(): TResult $operation
+     *
+     * @return TResult
+     *
+     * @throws RetryFailedException when retriable failures use up the policy's budget; the last
+     *                              one is its previous. A failure the policy never retries is
+     *                              rethrown as it was thrown, so its family survives.
      */
     public static function run(callable $operation, RetryPolicy $policy): mixed
     {
@@ -80,11 +103,12 @@ final class RetryExecutor implements RetryStrategy
                 return $operation();
             } catch (\Throwable $error) {
                 if (!$policy->shouldRetry($error, $attempt)) {
-                    throw RetryFailedException::allAttemptsFailed(attempts: $attempt, previous: $error);
+                    // A failure the policy would not retry even on a fresh budget keeps its family
+                    throw $policy->shouldRetry($error, 1) ? RetryFailedException::allAttemptsFailed(attempts: $attempt, previous: $error) : $error;
                 }
 
-                // Blocks this process; under an event loop prefer PromiseRetry or a timer
-                usleep($policy->delayMilliseconds($error, $attempt) * 1_000);
+                // Blocks this process; under an event loop wait on a timer instead
+                usleep(max(0, $policy->delayMilliseconds($error, $attempt)) * 1_000);
             }
         }
     }

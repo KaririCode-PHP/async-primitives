@@ -7,11 +7,18 @@ namespace KaririCode\AsyncPrimitives\Promise;
 use KaririCode\AsyncPrimitives\Exception\RetryFailedException;
 
 /**
- * Fallback chain: try the primary operation, then each fallback in
- * order until one succeeds or all are exhausted.
+ * Tries the primary operation, then each fallback in order, and returns the
+ * first result; unlike a retry, each fallback is a different way to get the
+ * answer (a mirror, a cache, a default).
  *
- * Differs from retry (same operation, multiple attempts) in that
- * each fallback is a distinct alternative implementation.
+ * Preconditions: every operation returns the same kind of result; any
+ * \Throwable moves on to the next operation, so keep programming errors out
+ * of the chain.
+ *
+ * Thread-safety: stateless.
+ *
+ * Side effects: runs operations until one succeeds; each failed one may have
+ * acted before failing.
  *
  * Example:
  *
@@ -22,6 +29,12 @@ use KaririCode\AsyncPrimitives\Exception\RetryFailedException;
  *         [static fn (): array => $mirror->fetchRates(), static fn (): array => $cache->lastKnownRates()],
  *     ); // RetryFailedException when every option failed
  *
+ * References: ADR-007 (Exceptions and the AP code block); ADR-003
+ * (callables, not promise types); Nygard, Release It! (2nd ed.), ch. 5;
+ * Polly's fallback strategy.
+ *
+ * @see https://github.com/App-vNext/Polly
+ *
  * @since 4.0.0
  */
 final class PromiseFallback
@@ -31,27 +44,26 @@ final class PromiseFallback
      *
      * @template TResult
      *
-     * @param callable(): TResult          $primary
-     * @param list<callable(): TResult>    $fallbacks
+     * @param callable(): TResult       $primary
+     * @param list<callable(): TResult> $fallbacks
      *
      * @return TResult
      *
-     * @throws \RuntimeException When all alternatives are exhausted
+     * @throws RetryFailedException When every operation failed; the last failure is its previous
      */
     public static function withFallbacks(callable $primary, array $fallbacks): mixed
     {
-        $lastException = null;
-
+        $lastFailure = null;
         $operations = [$primary, ...$fallbacks];
 
         foreach ($operations as $operation) {
             try {
                 return $operation();
-            } catch (\Throwable $throwable) {
-                $lastException = $throwable;
+            } catch (\Throwable $failure) {
+                $lastFailure = $failure;
             }
         }
 
-        throw RetryFailedException::allFallbacksFailed(\count($operations), $lastException);
+        throw RetryFailedException::allFallbacksFailed(\count($operations), $lastFailure);
     }
 }

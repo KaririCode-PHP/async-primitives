@@ -5,15 +5,14 @@ declare(strict_types=1);
 namespace KaririCode\AsyncPrimitives\Process;
 
 /**
- * Cooperative shutdown flag checked by long-running workers.
+ * A stop flag for long-running workers, raised by SIGTERM or SIGINT (what a
+ * supervisor or Kubernetes sends before killing the process) or by
+ * requestShutdown(); the worker finishes the current unit of work and
+ * leaves its loop.
  *
- * Registers SIGTERM and SIGINT handlers that flip a boolean flag.
- * Workers poll isShutdownRequested() in their main loop to exit
- * gracefully after completing the current unit of work.
- *
- * Preconditions: needs ext-pcntl; it listens for SIGTERM and SIGINT, and
- * isShutdownRequested() dispatches pending signals first, so call it between
- * units of work.
+ * Preconditions: without ext-pcntl no signal is caught and only
+ * requestShutdown() raises the flag. isShutdownRequested() dispatches
+ * pending signals first, so call it between units of work.
  *
  * Thread-safety: signal handlers are process-wide: one instance per process.
  *
@@ -30,6 +29,11 @@ namespace KaririCode\AsyncPrimitives\Process;
  *         $worker->processOne();
  *     }
  *
+ * References: GNU C Library manual, "Termination Signals"; Kubernetes, "Pod
+ * Lifecycle: termination of Pods".
+ *
+ * @see https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-termination
+ *
  * @since 4.0.0
  */
 final class GracefulShutdown
@@ -43,14 +47,11 @@ final class GracefulShutdown
         }
 
         $handler = $signalHandler ?? new SignalHandler();
+        $raise = function (): void {
+            $this->shutdownRequested = true;
+        };
 
-        $handler
-            ->on(SIGTERM, function (int $signal): void {
-                $this->shutdownRequested = true;
-            })
-            ->on(SIGINT, function (int $signal): void {
-                $this->shutdownRequested = true;
-            });
+        $handler->on(\SIGTERM, $raise)->on(\SIGINT, $raise);
     }
 
     public function isShutdownRequested(): bool

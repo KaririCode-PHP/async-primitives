@@ -5,19 +5,26 @@ declare(strict_types=1);
 namespace KaririCode\AsyncPrimitives\Monitor;
 
 use KaririCode\AsyncPrimitives\Clock\SystemClock;
+use KaririCode\AsyncPrimitives\Exception\InvalidConfigurationException;
 use Psr\Clock\ClockInterface;
 
 /**
- * Sliding-window throughput calculator.
+ * Operations per second over a sliding window (60 s by default): record()
+ * stamps each completed operation, and the stamps that leave the window are
+ * dropped from the front of a queue, so recording stays O(1) amortised at
+ * any rate.
  *
- * Records timestamps of completed operations and derives ops/sec
- * over a configurable window (default 60 s).
- *
- * Preconditions: the window is in seconds and time comes from the injected
- * PSR-20 clock; record() keeps one timestamp per event until it leaves the
- * window, so memory grows with rate × window.
+ * Preconditions: windowSeconds is a finite number above 0, or the
+ * constructor throws InvalidConfigurationException (1450). Time comes from
+ * the injected PSR-20 clock; stamps are kept in the order recorded, so a
+ * clock that steps back delays the expiry of what was recorded before the
+ * step. During the first window the rate is averaged over the whole window,
+ * which reads low.
  *
  * Thread-safety: mutable state of one process.
+ *
+ * Side effects: record() and reset() change the window; the reads drop
+ * stamps that left it.
  *
  * Example:
  *
@@ -27,22 +34,32 @@ use Psr\Clock\ClockInterface;
  *     $throughput->record(); // once per processed item
  *     printf("%.1f ops/s over the last minute\n", $throughput->opsPerSecond());
  *
+ * References: ADR-006 (Time and Randomness).
+ *
+ * @see https://www.php-fig.org/psr/psr-20/
+ *
  * @since 4.0.0
  */
 final class ThroughputCalculator
 {
-    /** @var list<float> Completion timestamps (microtime) */
-    private array $timestamps = [];
+    /** @var \SplQueue<float> Completion stamps (Unix seconds), oldest first */
+    private \SplQueue $stamps;
 
     public function __construct(
         private readonly float $windowSeconds = 60.0,
         private readonly ClockInterface $clock = new SystemClock(),
-    ) {}
+    ) {
+        if (!is_finite($windowSeconds) || $windowSeconds <= 0.0) {
+            throw InvalidConfigurationException::invalidValue('windowSeconds', 'must be a finite number above 0');
+        }
+
+        $this->stamps = new \SplQueue();
+    }
 
     public function record(): void
     {
         $now = $this->seconds();
-        $this->timestamps[] = $now;
+        $this->stamps->enqueue($now);
         $this->prune($now);
     }
 
@@ -51,38 +68,28 @@ final class ThroughputCalculator
      */
     public function opsPerSecond(): float
     {
-        $now = $this->seconds();
-        $this->prune($now);
-
-        if ($this->timestamps === []) {
-            return 0.0;
-        }
-
-        return \count($this->timestamps) / $this->windowSeconds;
+        return (float) $this->totalInWindow() / $this->windowSeconds;
     }
 
     public function totalInWindow(): int
     {
         $this->prune($this->seconds());
 
-        return \count($this->timestamps);
+        return $this->stamps->count();
     }
 
     public function reset(): void
     {
-        $this->timestamps = [];
+        $this->stamps = new \SplQueue();
     }
 
     private function prune(float $now): void
     {
         $cutoff = $now - $this->windowSeconds;
 
-        $this->timestamps = array_values(
-            array_filter(
-                $this->timestamps,
-                static fn(float $ts): bool => $ts >= $cutoff,
-            ),
-        );
+        while (!$this->stamps->isEmpty() && $this->stamps->bottom() < $cutoff) {
+            $this->stamps->dequeue();
+        }
     }
 
     private function seconds(): float

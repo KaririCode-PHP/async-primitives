@@ -5,27 +5,43 @@ declare(strict_types=1);
 namespace KaririCode\AsyncPrimitives\Retry;
 
 use KaririCode\AsyncPrimitives\Contract\BackoffStrategy;
+use KaririCode\AsyncPrimitives\Exception\InvalidConfigurationException;
 use Random\Randomizer;
 
 /**
- * Exponential backoff with optional jitter.
+ * Waits that multiply with every failed attempt, up to a cap, with optional
+ * proportional jitter:
  *
- * delay = min(maxDelay, baseDelay × multiplier^(attempt − 1)) + jitter
+ *     d     = min(maxDelay, baseDelay × multiplier^(attempt − 1))
+ *     delay = d − random(0, d × jitterFactor)
  *
- * Without jitter, 1 000 clients retrying at the same instant cause a
- * thundering herd. Full jitter spreads retries uniformly across the
- * delay window, reducing peak load by ~63 % (AWS Architecture Blog).
+ * Jitter takes time off the delay rather than adding it, so the cap holds
+ * and clients that reached it still spread out instead of retrying in
+ * lockstep.
+ *
+ * Preconditions: baseDelayMs ≥ 0, maxDelayMs ≥ baseDelayMs, a finite
+ * multiplier ≥ 1 and jitterFactor between 0 and 1, or the constructor throws
+ * InvalidConfigurationException (1450); $attempt below 1 counts as 1.
+ *
+ * Thread-safety: immutable; the Randomizer is the only shared state, so
+ * share an instance only where its engine may be shared.
+ *
+ * Side effects: none; jitter draws from the injected Randomizer.
  *
  * Example:
  *
  *     use KaririCode\AsyncPrimitives\Retry\ExponentialBackoff;
  *
- *     $backoff = new ExponentialBackoff(baseDelayMs: 100, multiplier: 2.0, maxDelayMs: 5_000);
- *     $delay = $backoff->calculateDelay(3); // 400 ms, plus jitter when jitterFactor > 0
+ *     $backoff = new ExponentialBackoff(baseDelayMs: 100, multiplier: 2.0, maxDelayMs: 5_000, jitterFactor: 0.0);
+ *     $delay = $backoff->calculateDelay(3); // 400 ms
+ *
+ * References: ADR-004 (Contract Retry Policy); ADR-006 (Time and
+ * Randomness); Brooker, "Exponential Backoff And Jitter", AWS Architecture
+ * Blog (2015).
+ *
+ * @see https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/
  *
  * @since 4.0.0
- *
- * @link https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/
  */
 final readonly class ExponentialBackoff implements BackoffStrategy
 {
@@ -35,22 +51,27 @@ final readonly class ExponentialBackoff implements BackoffStrategy
         public int $maxDelayMs = 30_000,
         private float $jitterFactor = 0.1,
         private Randomizer $randomizer = new Randomizer(),
-    ) {}
+    ) {
+        match (true) {
+            $baseDelayMs < 0 => throw InvalidConfigurationException::invalidValue('baseDelayMs', 'must be >= 0'),
+            $maxDelayMs < $baseDelayMs => throw InvalidConfigurationException::invalidValue('maxDelayMs', 'must be >= baseDelayMs'),
+            !is_finite($multiplier) || $multiplier < 1.0 => throw InvalidConfigurationException::invalidValue('multiplier', 'must be a finite number >= 1'),
+            !($jitterFactor >= 0.0 && $jitterFactor <= 1.0) => throw InvalidConfigurationException::invalidValue('jitterFactor', 'must be between 0 and 1'),
+            default => null,
+        };
+    }
 
     #[\Override]
     public function calculateDelay(int $attempt): int
     {
-        $delay = (int) min(
-            $this->maxDelayMs,
-            $this->baseDelayMs * ($this->multiplier ** ($attempt - 1)),
-        );
+        $growth = $this->multiplier ** (float) (max(1, $attempt) - 1);
+        $delay = (int) min((float) $this->maxDelayMs, (float) $this->baseDelayMs * $growth);
 
         if ($this->jitterFactor > 0.0) {
-            $jitter = (int) ($delay * $this->jitterFactor * $this->randomizer->getFloat(0.0, 1.0));
-            $delay += $jitter;
+            $delay -= (int) ((float) $delay * $this->jitterFactor * $this->randomizer->getFloat(0.0, 1.0));
         }
 
-        return min($delay, $this->maxDelayMs);
+        return $delay;
     }
 
     #[\Override]

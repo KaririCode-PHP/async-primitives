@@ -4,25 +4,35 @@ declare(strict_types=1);
 
 namespace KaririCode\AsyncPrimitives\Pool;
 
+use KaririCode\AsyncPrimitives\Clock\SystemClock;
 use KaririCode\AsyncPrimitives\Contract\HealthChecker;
 use KaririCode\AsyncPrimitives\Contract\Pool;
 use KaririCode\AsyncPrimitives\Contract\PoolableResource;
 use KaririCode\AsyncPrimitives\Exception\PoolExhaustedException;
+use Psr\Clock\ClockInterface;
 
 /**
- * Generic resource pool with health checking and adaptive sizing.
+ * A Pool over a factory: lends idle resources first, creates new ones up to
+ * maxSize, and fails at once with PoolExhaustedException (1100) beyond it.
  *
- * Thread-safe within a single PHP process (no shared-nothing
- * concerns). For multi-process pools, use an external coordinator
- * (e.g., Redis-based semaphore).
+ * A released resource is reset at once, so nothing a borrower left behind
+ * (an open transaction and its locks) waits in the idle set; one whose
+ * reset() throws is closed instead. acquire() discards idle resources that
+ * waited longer than maxIdleTimeSec or fail the health check. A resource is
+ * tracked by object identity, and release() or destroy() of one that is not
+ * on loan from this pool does nothing — a double release cannot hand one
+ * resource to two borrowers.
  *
- * Preconditions: the factory must return a new, ready resource on every
- * call; acquire() does not wait — with maxSize resources in use it throws
- * PoolExhaustedException (1100) at once; release() and destroy() take
- * resources this pool handed out, once each.
+ * Preconditions: the factory returns a new, ready resource on every call;
+ * idle time is measured on the injected PSR-20 clock; nothing is acquired
+ * after close().
  *
  * Thread-safety: one process: share it among that process's fibers, never
  * across processes; each resource goes to one borrower at a time.
+ *
+ * Side effects: acquire() may call the factory and closes the idle resources
+ * it discards; release() resets the resource; destroy() and close() close
+ * resources. Close failures are ignored: the resource is discarded anyway.
  *
  * Example:
  *
@@ -31,10 +41,15 @@ use KaririCode\AsyncPrimitives\Exception\PoolExhaustedException;
  *
  *     $pool = new GenericPool(
  *         static fn (): DatabaseConnection => DatabaseConnection::open($dsn),
- *         new PoolConfiguration(minSize: 2, maxSize: 10),
+ *         new PoolConfiguration(minSize: 2, maxSize: 10, maxIdleTimeSec: 300),
  *     );
- *     $connection = $pool->acquire(); // PoolExhaustedException when all 10 are in use
+ *     $connection = $pool->acquire(); // PoolExhaustedException when all 10 are on loan
  *     $pool->release($connection);
+ *
+ * References: ADR-010 (Pool lending rules); ADR-006 (Time and Randomness);
+ * ADR-007 (Exceptions and the AP code block); HikariCP idleTimeout.
+ *
+ * @see https://github.com/brettwooldridge/HikariCP
  *
  * @since 4.0.0
  *
@@ -43,10 +58,10 @@ use KaririCode\AsyncPrimitives\Exception\PoolExhaustedException;
  */
 final class GenericPool implements Pool
 {
-    /** @var \SplQueue<TResource> */
+    /** @var \SplQueue<array{TResource, float}> Idle resources with the time they became idle (Unix seconds) */
     private \SplQueue $idle;
 
-    /** @var array<string, TResource> Keyed by resource id(). */
+    /** @var array<int, TResource> Resources on loan, keyed by spl_object_id() */
     private array $active = [];
 
     private readonly HealthChecker $healthChecker;
@@ -60,6 +75,7 @@ final class GenericPool implements Pool
         private readonly \Closure $factory,
         private readonly PoolConfiguration $config = new PoolConfiguration(),
         ?HealthChecker $healthChecker = null,
+        private readonly ClockInterface $clock = new SystemClock(),
     ) {
         $this->idle = new \SplQueue();
         $this->healthChecker = $healthChecker ?? new DefaultHealthChecker();
@@ -75,50 +91,51 @@ final class GenericPool implements Pool
     {
         $this->statistics->recordAcquisition();
 
-        // Try reusing an idle resource
         while (!$this->idle->isEmpty()) {
-            /** @var TResource $resource */
-            $resource = $this->idle->dequeue();
+            [$resource, $idleSince] = $this->idle->dequeue();
 
-            if ($this->config->healthCheckOnAcquire && !$this->healthChecker->check($resource)) {
-                $this->statistics->recordHealthCheckFailure();
-                $this->destroyResource($resource);
-
-                continue;
+            if ($this->usable($resource, $idleSince)) {
+                return $this->lend($resource);
             }
 
-            $resource->reset();
-            $this->active[$resource->id] = $resource;
-
-            return $resource;
+            $this->destroyResource($resource);
         }
 
-        // Create a new resource if under capacity
         if ($this->size < $this->config->maxSize) {
-            return $this->createAndTrack();
+            return $this->lend($this->createResource());
         }
 
         $this->statistics->recordExhaustion();
 
-        throw PoolExhaustedException::exhausted(
-            $this->config->maxSize,
-            count($this->active),
-        );
+        throw PoolExhaustedException::exhausted($this->config->maxSize, \count($this->active));
     }
 
     #[\Override]
     public function release(PoolableResource $resource): void
     {
-        unset($this->active[$resource->id]);
+        if (!$this->takeBack($resource)) {
+            return;
+        }
+
         $this->statistics->recordRelease();
-        $this->idle->enqueue($resource);
+
+        try {
+            $resource->reset();
+        } catch (\Throwable) {
+            $this->destroyResource($resource);
+
+            return;
+        }
+
+        $this->idle->enqueue([$resource, $this->now()]);
     }
 
     #[\Override]
     public function destroy(PoolableResource $resource): void
     {
-        unset($this->active[$resource->id]);
-        $this->destroyResource($resource);
+        if ($this->takeBack($resource)) {
+            $this->destroyResource($resource);
+        }
     }
 
     #[\Override]
@@ -129,7 +146,7 @@ final class GenericPool implements Pool
         }
 
         while (!$this->idle->isEmpty()) {
-            $this->destroyResource($this->idle->dequeue());
+            $this->destroyResource($this->idle->dequeue()[0]);
         }
 
         $this->active = [];
@@ -140,18 +157,53 @@ final class GenericPool implements Pool
     private function warmup(): void
     {
         for ($i = 0; $i < $this->config->minSize; ++$i) {
-            $resource = $this->createResource();
-            $this->idle->enqueue($resource);
+            $this->idle->enqueue([$this->createResource(), $this->now()]);
         }
     }
 
-    /** @return TResource */
-    private function createAndTrack(): PoolableResource
+    /**
+     * @param TResource $resource
+     *
+     * @return TResource
+     */
+    private function lend(PoolableResource $resource): PoolableResource
     {
-        $resource = $this->createResource();
-        $this->active[$resource->id] = $resource;
+        $this->active[spl_object_id($resource)] = $resource;
 
         return $resource;
+    }
+
+    /** Removes the resource from the loans; false when it was not on loan from this pool. */
+    private function takeBack(PoolableResource $resource): bool
+    {
+        $key = spl_object_id($resource);
+
+        // Two live objects never share an id, so a match is this very resource
+        if (!isset($this->active[$key])) {
+            return false;
+        }
+
+        unset($this->active[$key]);
+
+        return true;
+    }
+
+    /** @param TResource $resource */
+    private function usable(PoolableResource $resource, float $idleSince): bool
+    {
+        if ($this->config->maxIdleTimeSec > 0 && $this->now() - $idleSince > (float) $this->config->maxIdleTimeSec) {
+            $this->statistics->recordIdleEviction();
+
+            return false;
+        }
+
+        if ($this->config->healthCheckOnAcquire && !$this->healthChecker->check($resource)) {
+            $this->statistics->recordHealthCheckFailure();
+
+            return false;
+        }
+
+        return true;
     }
 
     /** @return TResource */
@@ -173,9 +225,14 @@ final class GenericPool implements Pool
         }
     }
 
+    private function now(): float
+    {
+        return (float) $this->clock->now()->format('U.u');
+    }
+
     /** @psalm-suppress PropertyNotSetInConstructor virtual: computed by its get hook, nothing is stored */
     public int $activeCount {
-        get => count($this->active);
+        get => \count($this->active);
     }
 
     /** @psalm-suppress PropertyNotSetInConstructor virtual: computed by its get hook, nothing is stored */
@@ -185,6 +242,6 @@ final class GenericPool implements Pool
 
     /** @psalm-suppress PropertyNotSetInConstructor virtual: computed by its get hook, nothing is stored */
     public int $size {
-        get => count($this->active) + $this->idle->count();
+        get => \count($this->active) + $this->idle->count();
     }
 }

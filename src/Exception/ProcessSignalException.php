@@ -4,37 +4,39 @@ declare(strict_types=1);
 
 namespace KaririCode\AsyncPrimitives\Exception;
 
-use KaririCode\Contract\Exception\Configuration;
+use KaririCode\Exception\ConfigurationException;
 
 /**
- * Thrown when a POSIX signal handler fails to register or
- * a signal-triggered shutdown encounters an error.
+ * A signal handler could not be installed: ext-pcntl is not loaded, or the
+ * system refused the signal (SIGKILL and SIGSTOP cannot be caught, and a
+ * number outside the platform's range is no signal). The message names the
+ * signal by its number and adds the reason when there is one.
  *
- * @since 4.0.0
+ * ARFA 1.3: P5 (an environment problem reported at setup). Spec V4.3.3:
+ * final, a kariricode/contract Configuration failure, built by a named
+ * constructor.
+ *
+ * Preconditions: none.
+ *
+ * Thread-safety: an exception belongs to the call that threw it.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     throw ProcessSignalException::registrationFailed(SIGTERM, 'ext-pcntl is not available');
+ *
+ * References: PHP manual, pcntl_signal(); KaririCode Spec V4.3.3 §8.4;
+ * ADR-007.
+ *
+ * @see https://www.php.net/manual/en/function.pcntl-signal.php
  */
-final class ProcessSignalException extends AsyncPrimitivesException implements Configuration
+final class ProcessSignalException extends ConfigurationException
 {
-    private function __construct(string $message)
-    {
-        parent::__construct($message, 1400);
-    }
-
     public static function registrationFailed(int $signal, string $reason = ''): self
     {
-        $signalName = self::signalName($signal);
-        $message = "Signal handling error for {$signalName}";
+        $suffix = $reason === '' ? '.' : ': ' . self::quote($reason) . '.';
 
-        if ($reason !== '') {
-            $message .= ": {$reason}";
-        }
-
-        return new self($message);
-    }
-
-    private static function signalName(int $signal): string
-    {
-        $name = \function_exists('pcntl_strsignal') ? pcntl_strsignal($signal) : false;
-
-        return \is_string($name) ? $name : "signal {$signal}";
+        return new self(AsyncCode::SignalRegistrationFailed, sprintf('The handler for signal %d could not be installed', $signal) . $suffix);
     }
 }

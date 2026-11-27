@@ -5,11 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\AsyncPrimitives\Contract;
 
 /**
- * External health checker for pooled resources.
- *
- * Allows pools to delegate health verification to a strategy
- * that understands the specific resource type (TCP ping, Redis
- * PING, SQL SELECT 1, etc.).
+ * Decides whether an idle pooled resource may be lent again, with knowledge
+ * of the resource type (TCP ping, Redis PING, SQL SELECT 1).
  *
  * Preconditions: return false rather than throw (DefaultHealthChecker turns
  * a throwing isHealthy() into false), and keep check() cheap: it can run on
@@ -32,6 +29,10 @@ namespace KaririCode\AsyncPrimitives\Contract;
  *             return $resource->isHealthy(); // or a cheap query against it
  *         }
  *     }
+ *
+ * References: ADR-010 (Pool lending rules).
+ *
+ * @see https://commons.apache.org/proper/commons-pool/
  *
  * @since 4.0.0
  */

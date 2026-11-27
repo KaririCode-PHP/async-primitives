@@ -13,15 +13,18 @@ use KaririCode\Contract\Resilience\RetryPolicy;
  * the wait (kariricode/contract ADR-004, amendment 2.10.1).
  *
  * shouldRetry(): fewer than maxAttempts calls were made and the error is
- * retriable — by default RetryConfiguration::isTransient(), so a Runtime
- * failure or one outside the contract. delayMilliseconds(): the backoff's
- * delay for that attempt, stretched to a rejection's retryAfterSeconds when a
- * circuit breaker says when to come back.
+ * retriable — by default RetryConfiguration::isTransient(). delayMilliseconds():
+ * the backoff's delay for that attempt, stretched to a rejection's
+ * retryAfterSeconds when a circuit breaker says when to come back.
+ *
+ * Preconditions: $attempt counts the calls already made, all failed, as the
+ * contract defines it; delayMilliseconds() is asked after shouldRetry()
+ * returned true.
  *
  * Thread-safety: holds no state of its own, so one instance serves
  * concurrent retries when its backoff is stateless too (fixed, linear,
  * exponential, full or equal jitter). Decorrelated jitter remembers the
- * previous delay: give each retry sequence its own policy.
+ * previous delay: give each concurrent retry sequence its own policy.
  *
  * Side effects: none; a jittered backoff draws random numbers.
  *
@@ -31,6 +34,12 @@ use KaririCode\Contract\Resilience\RetryPolicy;
  *     use KaririCode\AsyncPrimitives\Retry\RetryExecutor;
  *
  *     $rates = RetryExecutor::run(static fn (): array => $client->fetchRates(), BackoffRetryPolicy::default());
+ *
+ * References: ADR-004 (Contract Retry Policy); kariricode/contract
+ * Resilience\RetryPolicy and CallNotPermittedException; RFC 9110 §10.2.3
+ * (Retry-After).
+ *
+ * @see https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/
  *
  * @since 4.1.0
  */

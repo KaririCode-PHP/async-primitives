@@ -10,21 +10,37 @@ use KaririCode\Contract\Exception\ExceptionInterface;
 use KaririCode\Contract\Exception\Runtime;
 
 /**
- * Immutable retry configuration.
+ * The retry settings a component is configured with — the backoff, the
+ * attempt budget and which failures are worth retrying — as one value that
+ * can be shared through the container.
  *
- * Groups all retry-related settings into a single value object
- * that can be shared across components via DI.
+ * isTransient(), the default classification, retries a kariricode/contract
+ * Runtime failure and an \Exception from outside the contract, and never an
+ * engine \Error (TypeError, ValueError …), a \LogicException or another
+ * contract family: those fail the same way on every attempt.
  *
- * References: ADR-002 (readonly vs final class + private(set)); ADR-004
- * (Contract Retry Policy).
+ * Preconditions: maxAttempts counts every call, the first one included, and
+ * is at least 1, or the constructor throws InvalidConfigurationException
+ * (1450); the predicate must not throw.
+ *
+ * Thread-safety: immutable, but the predicate and the backoff are shared
+ * with every copy: a decorrelated JitteredBackoff needs one configuration
+ * per concurrent retry sequence.
+ *
+ * Side effects: none.
  *
  * Example:
  *
  *     use KaririCode\AsyncPrimitives\Retry\JitteredBackoff;
  *     use KaririCode\AsyncPrimitives\Retry\RetryConfiguration;
  *
- *     $transientOnly = new RetryConfiguration(new JitteredBackoff(), maxAttempts: 5); // Runtime-family failures only
- *     $custom = new RetryConfiguration(new JitteredBackoff(), isRetriable: static fn (\Throwable $e): bool => $e instanceof \PDOException);
+ *     $transientOnly = new RetryConfiguration(new JitteredBackoff(), maxAttempts: 5);
+ *     $deadlocksOnly = new RetryConfiguration(new JitteredBackoff(), isRetriable: static fn (\Throwable $e): bool => $e instanceof \PDOException && $e->getCode() === '40001');
+ *
+ * References: ADR-002 (readonly vs final class + private(set)); ADR-004
+ * (Contract Retry Policy); KaririCode Spec V4.3.3 §8.4.
+ *
+ * @see https://resilience4j.readme.io/docs/retry
  *
  * @since 4.0.0
  */
@@ -34,9 +50,9 @@ final readonly class RetryConfiguration
     private \Closure $isRetriable;
 
     /**
-     * @param BackoffStrategy             $backoff      Delay calculation strategy
-     * @param int                         $maxAttempts  Default max attempts (≥1)
-     * @param null|callable(\Throwable): bool $isRetriable Predicate; null = retry everything
+     * @param BackoffStrategy                 $backoff     Delay calculation strategy
+     * @param int                             $maxAttempts Calls allowed, the first one included (≥1)
+     * @param null|callable(\Throwable): bool $isRetriable Predicate; null = isTransient()
      */
     public function __construct(
         public BackoffStrategy $backoff,
@@ -58,13 +74,18 @@ final readonly class RetryConfiguration
     }
 
     /**
-     * Whether retrying may help, by contract family (Spec V4.3.3 §8.4): a
-     * Runtime fault may succeed later; any other family (Configuration,
-     * Validation, Protocol, NotFound, ContainerFailure) fails the same way
-     * again. Throwables outside the contract are treated as transient.
+     * Whether retrying may help (Spec V4.3.3 §8.4): a Runtime failure may
+     * succeed later; any other contract family (Configuration, Validation,
+     * Protocol, NotFound, ContainerFailure), an engine \Error and a
+     * \LogicException fail the same way again. Other exceptions from outside
+     * the contract, such as \PDOException, count as transient.
      */
     public static function isTransient(\Throwable $throwable): bool
     {
-        return !$throwable instanceof ExceptionInterface || $throwable instanceof Runtime;
+        if ($throwable instanceof ExceptionInterface) {
+            return $throwable instanceof Runtime;
+        }
+
+        return !$throwable instanceof \Error && !$throwable instanceof \LogicException;
     }
 }

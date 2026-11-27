@@ -7,16 +7,29 @@ namespace KaririCode\AsyncPrimitives\Timeout;
 use KaririCode\AsyncPrimitives\Exception\InvalidConfigurationException;
 
 /**
- * Immutable timeout configuration.
+ * The time limit a TimeoutExecutor applies by default, and the name its
+ * TimeoutException gives the operation in the log.
  *
- * References: ADR-002 (readonly vs final class + private(set)).
+ * Preconditions: defaultSeconds is a finite number above 0, or the
+ * constructor throws InvalidConfigurationException (1450); $message is the
+ * application's own description of the operation (it is quoted, never
+ * interpreted), not client input.
+ *
+ * Thread-safety: immutable; share it freely.
+ *
+ * Side effects: none.
  *
  * Example:
  *
  *     use KaririCode\AsyncPrimitives\Timeout\TimeoutConfiguration;
  *     use KaririCode\AsyncPrimitives\Timeout\TimeoutExecutor;
  *
- *     $timeouts = new TimeoutExecutor(new TimeoutConfiguration(defaultSeconds: 5.0));
+ *     $timeouts = new TimeoutExecutor(new TimeoutConfiguration(defaultSeconds: 5.0, message: 'invoice render'));
+ *
+ * References: ADR-002 (readonly vs final class + private(set)); ADR-009
+ * (Timeouts).
+ *
+ * @see https://www.php.net/manual/en/function.pcntl-alarm.php
  *
  * @since 4.0.0
  */
@@ -26,8 +39,8 @@ final readonly class TimeoutConfiguration
         public float $defaultSeconds = 30.0,
         public string $message = '',
     ) {
-        if ($defaultSeconds <= 0.0) {
-            throw InvalidConfigurationException::invalidValue('defaultSeconds', 'must be > 0');
+        if (!is_finite($defaultSeconds) || $defaultSeconds <= 0.0) {
+            throw InvalidConfigurationException::invalidValue('defaultSeconds', 'must be a finite number above 0');
         }
     }
 }

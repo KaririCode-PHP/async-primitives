@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace KaririCode\AsyncPrimitives\Contract;
 
 /**
- * Resource managed by a Pool.
- *
- * Every pooled resource must expose lifecycle hooks so the pool
- * can validate, reset, and destroy it transparently.
+ * A resource a Pool can lend: it says whether it still works, clears what a
+ * borrower left behind and releases what it holds when discarded.
  *
  * Preconditions: reset() must leave the resource as a new borrower expects
- * it (no open transaction, no session state); isHealthy() must be cheap and
- * change nothing; close() runs once, when the pool discards the resource.
+ * it (no open transaction, no session state) and throw when it cannot, so
+ * the pool closes it; isHealthy() must be cheap and change nothing; close()
+ * runs once, when the pool discards the resource. $id names the resource in
+ * logs; the pool tracks resources by object identity, not by $id.
  *
  * Thread-safety: one borrower at a time: the pool hands the resource to no
  * one else until it is released.
@@ -43,6 +43,10 @@ namespace KaririCode\AsyncPrimitives\Contract;
  *         public function close(): void {}
  *     }
  *
+ * References: ADR-010 (Pool lending rules).
+ *
+ * @see https://commons.apache.org/proper/commons-pool/
+ *
  * @since 4.0.0
  */
 interface PoolableResource
@@ -53,7 +57,7 @@ interface PoolableResource
     public function isHealthy(): bool;
 
     /**
-     * Reset the resource to a clean state for reuse.
+     * Clear what the last borrower left behind; throw when that fails.
      */
     public function reset(): void;
 

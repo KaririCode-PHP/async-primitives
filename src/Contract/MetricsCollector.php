@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace KaririCode\AsyncPrimitives\Contract;
 
 /**
- * Lightweight metrics collector.
+ * Receives latencies, counters and gauges from async operations, so they
+ * can be read in process or exported to a metrics backend.
  *
- * ARFA 1.3 P5 (Continuous Observability): every async operation
- * emits timing and outcome data for downstream aggregation.
+ * ARFA 1.3 P5 (Continuous Observability).
  *
  * Preconditions: $durationMs is in milliseconds. Keep metric and operation
  * names low-cardinality — never one per job or user — because collectors
@@ -27,6 +27,11 @@ namespace KaririCode\AsyncPrimitives\Contract;
  *     $metrics->recordLatency('payments.charge', (hrtime(true) - $started) / 1e6);
  *     $metrics->increment('payments.charged');
  *     $metrics->gauge('payments.in_flight', $inFlight);
+ *
+ * References: Prometheus, "Metric and label naming"; OpenTelemetry metrics
+ * API.
+ *
+ * @see https://prometheus.io/docs/practices/naming/
  *
  * @since 4.0.0
  */

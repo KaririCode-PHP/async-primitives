@@ -5,47 +5,44 @@ declare(strict_types=1);
 namespace KaririCode\AsyncPrimitives\Contract;
 
 /**
- * Backoff delay calculation strategy.
+ * The wait before a retry as a function of the attempt number: fixed,
+ * linear, exponential or jittered growth, never above $maxDelayMs.
  *
- * Computes the wait time between consecutive retry attempts.
- * Supports exponential, linear, fixed, and jittered strategies.
+ * The exponential strategies grow as baseDelay × multiplier^(attempt − 1)
+ * up to the cap; jitter spreads the waits of clients that failed together,
+ * so they do not retry in lockstep (Brooker 2015).
  *
- * Exponential backoff with jitter prevents thundering herd:
- *   delay = min(maxDelay, baseDelay × 2^attempt)
- *   jitter = random(0, delay × jitterFactor)
- *   actualDelay = delay + jitter
- *
- * Preconditions: $attempt starts at 1 for the first retry; delays and bounds
- * are in milliseconds, and calculateDelay() never returns more than
- * maxDelayMs.
+ * Preconditions: $attempt is the number of calls already made, all of them
+ * failed (1 before the first retry), as kariricode/contract's RetryPolicy
+ * counts it; a value below 1 is treated as 1. Delays and bounds are whole
+ * milliseconds, and calculateDelay() returns 0 to $maxDelayMs.
  *
  * Thread-safety: fixed, linear, exponential and full or equal jitter keep no
- * state and can be shared; decorrelated jitter remembers its previous delay,
- * so each retry sequence needs its own instance.
+ * state and can be shared; decorrelated jitter remembers its previous delay
+ * within a retry sequence, so concurrent sequences need their own instance.
  *
  * Side effects: none: calculateDelay() only computes. Jittered
  * implementations draw random numbers, and the decorrelated mode remembers
  * its previous delay.
  *
- * References: ADR-004 (Contract Retry Policy).
- *
  * Example:
  *
- *     // Attempt 1 is the first retry; no delay exceeds $backoff->maxDelayMs
+ *     // $attempt calls have failed; the wait never exceeds $backoff->maxDelayMs
  *     usleep($backoff->calculateDelay($attempt) * 1_000);
  *
- * @since 4.0.0
+ * References: ADR-004 (Contract Retry Policy); Brooker, "Exponential
+ * Backoff And Jitter", AWS Architecture Blog (2015).
  *
- * @link https://datatracker.ietf.org/doc/html/rfc6585#section-4
+ * @see https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/
+ *
+ * @since 4.0.0
  */
 interface BackoffStrategy
 {
     /**
-     * Calculate delay for a given attempt.
+     * The wait before the next call, in milliseconds.
      *
-     * @param int $attempt Attempt number (1-based)
-     *
-     * @return int Delay in milliseconds
+     * @param int $attempt Calls already made, all failed (1-based)
      */
     public function calculateDelay(int $attempt): int;
 

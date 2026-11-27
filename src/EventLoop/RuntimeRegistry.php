@@ -32,32 +32,28 @@ use KaririCode\AsyncPrimitives\Contract\AsyncRuntime;
  *     $registry = new RuntimeRegistry($swooleRuntime); // the first available candidate wins, else native
  *     printf("running on %s\n", $registry->detect()->name);
  *
+ * References: ADR-003 (Position in the dependency graph); KaririCode Spec
+ * V4.3.3 §12.
+ *
+ * @see https://www.php.net/manual/en/language.fibers.php
+ *
  * @since 4.1.0
  */
 final class RuntimeRegistry
 {
-    /** @var list<AsyncRuntime> */
+    /** @var array<array-key, AsyncRuntime> In the order given */
     private readonly array $candidates;
 
     private ?AsyncRuntime $detected = null;
 
     public function __construct(AsyncRuntime ...$candidates)
     {
-        $this->candidates = array_values($candidates);
+        $this->candidates = $candidates;
     }
 
     public function detect(): AsyncRuntime
     {
-        if ($this->detected === null) {
-            /** @var AsyncRuntime|null $available */
-            $available = array_find(
-                $this->candidates,
-                static fn(AsyncRuntime $runtime): bool => $runtime->isAvailable(),
-            );
-            $this->detected = $available ?? new NativeRuntime();
-        }
-
-        return $this->detected;
+        return $this->detected ??= $this->firstAvailable();
     }
 
     /** @return array{name: string, coroutines: bool, signals: bool, timers: bool} */
@@ -71,5 +67,16 @@ final class RuntimeRegistry
             'signals' => $runtime->supportsSignals(),
             'timers' => $runtime->supportsTimers(),
         ];
+    }
+
+    private function firstAvailable(): AsyncRuntime
+    {
+        foreach ($this->candidates as $candidate) {
+            if ($candidate->isAvailable()) {
+                return $candidate;
+            }
+        }
+
+        return new NativeRuntime();
     }
 }

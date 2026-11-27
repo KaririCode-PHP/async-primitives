@@ -4,39 +4,51 @@ declare(strict_types=1);
 
 namespace KaririCode\AsyncPrimitives\Exception;
 
-use KaririCode\Contract\Exception\Runtime;
+use KaririCode\Exception\RuntimeException;
 
 /**
- * Thrown when all retry attempts are exhausted.
+ * Every attempt of a retried operation failed, or every operation of a
+ * fallback chain did. The last failure is the previous exception, and
+ * $attempts counts the calls made (for a fallback chain, the operations
+ * tried).
  *
- * Carries the last encountered throwable as the previous exception
- * and records the total number of attempts made.
+ * ARFA 1.3: P5 (a failure that names how much was tried). Spec V4.3.3:
+ * final, a kariricode/contract Runtime failure, built by named
+ * constructors.
  *
- * @since 4.0.0
+ * Preconditions: none.
+ *
+ * Thread-safety: an exception belongs to the call that threw it.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     try {
+ *         $rates = $retry->execute(static fn (): array => $client->fetchRates(), maxAttempts: 4);
+ *     } catch (RetryFailedException $e) {
+ *         $e->attempts;        // 4
+ *         $e->getPrevious();   // the last failure
+ *     }
+ *
+ * References: KaririCode Spec V4.3.3 §8.4; ADR-004, ADR-007.
+ *
+ * @see https://github.com/KaririCode-PHP/exception/blob/main/CODE-BLOCKS.md
  */
-final class RetryFailedException extends AsyncPrimitivesException implements Runtime
+final class RetryFailedException extends RuntimeException
 {
-    private function __construct(
-        string $message,
-        public readonly int $attempts,
-        ?\Throwable $previous = null,
-    ) {
-        parent::__construct($message, 1000, $previous);
+    private function __construct(AsyncCode $code, string $message, public readonly int $attempts, ?\Throwable $previous)
+    {
+        parent::__construct($code, $message, $previous);
     }
 
-    public static function allAttemptsFailed(
-        int $attempts,
-        ?\Throwable $previous = null,
-    ): self {
-        return new self(
-            "Operation failed after {$attempts} attempt(s)",
-            $attempts,
-            $previous,
-        );
+    public static function allAttemptsFailed(int $attempts, ?\Throwable $previous = null): self
+    {
+        return new self(AsyncCode::RetryFailed, sprintf('The operation failed after %d attempt(s).', $attempts), $attempts, $previous);
     }
 
     public static function allFallbacksFailed(int $operations, ?\Throwable $previous = null): self
     {
-        return new self("All fallback operations failed ({$operations} tried)", $operations, $previous);
+        return new self(AsyncCode::FallbacksFailed, sprintf('All %d operation(s) of the fallback chain failed.', $operations), $operations, $previous);
     }
 }

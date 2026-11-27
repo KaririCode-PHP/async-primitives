@@ -4,30 +4,44 @@ declare(strict_types=1);
 
 namespace KaririCode\AsyncPrimitives\Exception;
 
-use KaririCode\Contract\Exception\Runtime;
+use KaririCode\Exception\RuntimeException;
 
 /**
- * Thrown when the pool cannot provide a resource because it has
- * reached maximum capacity and no idle resources are available.
+ * A pool has every resource it may create in use, so acquire() cannot
+ * hand one out; the pool does not wait. $maxSize and $activeCount say how
+ * full it was.
  *
- * @since 4.0.0
+ * ARFA 1.3: P5 (back-pressure as a typed failure). Spec V4.3.3: final, a
+ * kariricode/contract Runtime failure, built by a named constructor.
+ *
+ * Preconditions: none.
+ *
+ * Thread-safety: an exception belongs to the call that threw it.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     try {
+ *         $connection = $pool->acquire();
+ *     } catch (PoolExhaustedException $e) {
+ *         $response = new Response(503);   // $e->activeCount of $e->maxSize in use
+ *     }
+ *
+ * References: KaririCode Spec V4.3.3 §8.4; ADR-007; ADR-010 (Pool lending
+ * rules).
+ *
+ * @see https://github.com/KaririCode-PHP/exception/blob/main/CODE-BLOCKS.md
  */
-final class PoolExhaustedException extends AsyncPrimitivesException implements Runtime
+final class PoolExhaustedException extends RuntimeException
 {
-    private function __construct(
-        string $message,
-        public readonly int $maxSize,
-        public readonly int $activeCount,
-    ) {
-        parent::__construct($message, 1100);
+    private function __construct(AsyncCode $code, string $message, public readonly int $maxSize, public readonly int $activeCount)
+    {
+        parent::__construct($code, $message);
     }
 
     public static function exhausted(int $maxSize, int $activeCount): self
     {
-        return new self(
-            "Pool exhausted: {$activeCount}/{$maxSize} resources in use",
-            $maxSize,
-            $activeCount,
-        );
+        return new self(AsyncCode::PoolExhausted, sprintf('The pool is exhausted: %d of %d resources are in use.', $activeCount, $maxSize), $maxSize, $activeCount);
     }
 }

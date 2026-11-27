@@ -12,19 +12,19 @@ use Psr\Clock\ClockInterface;
 /**
  * Keeps latency observations, counters and gauges in process memory, so a
  * worker can report its own throughput and latency percentiles without an
- * external metrics backend.
- * Suitable for short-lived requests (PHP-FPM) or as a staging
- * buffer before export to Prometheus/OTLP.
- *
- * ARFA 1.3 P5 (Continuous Observability): every async-primitives
- * operation reports through this collector.
+ * external metrics backend — or hold them until an exporter reads a
+ * snapshot.
  *
  * Preconditions: latencies are in milliseconds; memory grows with the number
  * of distinct metric and operation names, so keep them low-cardinality;
- * tracker() returns null for an operation never recorded.
+ * tracker() returns null for an operation never recorded. A snapshot carries
+ * the p95 of each operation's latency window.
  *
  * Thread-safety: the state of one process, shared among its fibers; other
  * processes do not see it — export snapshots for that.
+ *
+ * Side effects: recordLatency(), increment(), gauge() and reset() change the
+ * store; snapshot() reads the clock.
  *
  * Example:
  *
@@ -33,6 +33,11 @@ use Psr\Clock\ClockInterface;
  *     $metrics = new InMemoryMetricsCollector();
  *     $metrics->recordLatency('db.query', 12.5);
  *     $p95 = $metrics->tracker('db.query')?->p95(); // null until the operation is recorded
+ *
+ * References: ADR-006 (Time and Randomness); Prometheus, "Metric and label
+ * naming".
+ *
+ * @see https://prometheus.io/docs/practices/naming/
  *
  * @since 4.0.0
  */
@@ -54,11 +59,7 @@ final class InMemoryMetricsCollector implements MetricsCollector
     #[\Override]
     public function recordLatency(string $operation, float $durationMs): void
     {
-        if (!isset($this->latencyTrackers[$operation])) {
-            $this->latencyTrackers[$operation] = new LatencyTracker();
-        }
-
-        $this->latencyTrackers[$operation]->record($durationMs);
+        ($this->latencyTrackers[$operation] ??= new LatencyTracker())->record($durationMs);
     }
 
     #[\Override]
@@ -76,13 +77,8 @@ final class InMemoryMetricsCollector implements MetricsCollector
     #[\Override]
     public function snapshot(): MetricsSnapshot
     {
-        $latencies = [];
-        foreach ($this->latencyTrackers as $operation => $tracker) {
-            $latencies[$operation] = $tracker->p95();
-        }
-
         return new InMemoryMetricsSnapshot(
-            latencies: $latencies,
+            latencies: array_map(static fn(LatencyTracker $tracker): float => $tracker->p95(), $this->latencyTrackers),
             counters: $this->counters,
             gauges: $this->gauges,
             capturedAt: $this->clock->now(),
@@ -90,7 +86,8 @@ final class InMemoryMetricsCollector implements MetricsCollector
     }
 
     /**
-     * Get a specific latency tracker for detailed percentile queries.
+     * The latency window of one operation, for percentiles beyond the p95 of
+     * a snapshot.
      */
     public function tracker(string $operation): ?LatencyTracker
     {

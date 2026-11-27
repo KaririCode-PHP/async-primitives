@@ -5,28 +5,30 @@ declare(strict_types=1);
 namespace KaririCode\AsyncPrimitives\Contract;
 
 /**
- * Generic resource pool.
+ * Lends reusable resources (database connections, Redis clients, gRPC
+ * channels) to one borrower at a time and takes them back, so a process
+ * opens a bounded number of them instead of one per use.
  *
- * Manages reusable resources (DB connections, Redis clients, gRPC channels,
- * WebSocket connections) with health checking and adaptive sizing.
+ * Lifecycle:
  *
- * Lifecycle: [Idle] → acquire() → [In Use] → release() → [Idle]
- *              ↓                                            ↓
- *           timeout                                    health check
- *              ↓                                            ↓
- *          [Removed] ← destroy() ← [Unhealthy]
+ *     factory ─→ on loan ─release(), reset()─→ idle ─acquire()─→ on loan
+ *                   │                           │
+ *                   │ destroy(), or reset()     │ idle too long, or
+ *                   │ throws                    │ unhealthy
+ *                   └──────────→ closed ←───────┘
  *
- * Preconditions: acquire() may fail with PoolExhaustedException when the
- * pool is at its maximum; release() and destroy() take resources this pool
- * handed out, once each; nothing is acquired after close().
+ * Preconditions: acquire() does not wait: at the maximum it fails with
+ * PoolExhaustedException. release() and destroy() ignore a resource that is
+ * not on loan from this pool, so a second release() of the same resource is
+ * harmless. Nothing is acquired after close().
  *
  * Thread-safety: a pool belongs to one process: share it among that
  * process's fibers, never across processes; a resource has one borrower at a
  * time.
  *
- * Side effects: acquire() may build a resource through the factory;
- * release() resets it and returns it to the idle set; destroy() and close()
- * close resources.
+ * Side effects: acquire() may build a resource through the factory and
+ * closes the idle ones it discards; release() resets the resource before it
+ * becomes idle; destroy() and close() close resources.
  *
  * Example:
  *
@@ -37,6 +39,11 @@ namespace KaririCode\AsyncPrimitives\Contract;
  *         $pool->release($connection); // reset() and back to the idle set
  *     }
  *
+ * References: ADR-010 (Pool lending rules); Apache Commons Pool and
+ * HikariCP, whose idle-timeout semantics this follows.
+ *
+ * @see https://github.com/brettwooldridge/HikariCP
+ *
  * @since 4.0.0
  *
  * @template TResource of PoolableResource
@@ -44,10 +51,8 @@ namespace KaririCode\AsyncPrimitives\Contract;
 interface Pool
 {
     /**
-     * Acquire a resource from the pool.
-     *
-     * Returns an idle resource if available, or creates a new one
-     * if the pool has not reached capacity.
+     * Lend an idle resource, or a new one while the pool is below its
+     * maximum.
      *
      * @return TResource
      *
@@ -56,19 +61,21 @@ interface Pool
     public function acquire(): PoolableResource;
 
     /**
-     * Release a resource back to the pool for reuse.
+     * Take a resource back: it is reset and becomes idle, or is closed when
+     * reset() fails.
      *
      * @param TResource $resource
      */
     public function release(PoolableResource $resource): void;
 
     /**
-     * Permanently remove a resource from the pool.
+     * Close a resource on loan instead of taking it back.
      *
      * @param TResource $resource
      */
     public function destroy(PoolableResource $resource): void;
 
+    /** Resources on loan plus idle ones. */
     public int $size { get; }
 
     public int $idleCount { get; }
@@ -76,7 +83,7 @@ interface Pool
     public int $activeCount { get; }
 
     /**
-     * Close all resources and shut down the pool.
+     * Close every resource, on loan or idle.
      */
     public function close(): void;
 }
