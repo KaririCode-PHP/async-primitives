@@ -1,0 +1,63 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\AsyncPrimitives\Tests\Unit\Retry;
+
+use KaririCode\AsyncPrimitives\Retry\JitteredBackoff;
+use KaririCode\AsyncPrimitives\Retry\JitterMode;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\TestCase;
+
+#[CoversClass(JitteredBackoff::class)]
+#[CoversClass(JitterMode::class)]
+final class JitteredBackoffTest extends TestCase
+{
+    public function testFullJitterProducesValuesBelowCap(): void
+    {
+        $backoff = new JitteredBackoff(baseDelayMs: 100, maxDelayMs: 5_000, mode: JitterMode::Full);
+
+        for ($i = 0; $i < 50; ++$i) {
+            $delay = $backoff->calculateDelay(3);
+            self::assertGreaterThanOrEqual(0, $delay);
+            self::assertLessThanOrEqual(5_000, $delay);
+        }
+    }
+
+    public function testEqualJitterProducesBoundedLowerHalf(): void
+    {
+        $backoff = new JitteredBackoff(baseDelayMs: 100, maxDelayMs: 10_000, mode: JitterMode::Equal);
+
+        for ($i = 0; $i < 50; ++$i) {
+            $delay = $backoff->calculateDelay(2);
+            // Equal jitter: half + random(0, half); minimum is 100 (half of 200)
+            self::assertGreaterThanOrEqual(100, $delay);
+            self::assertLessThanOrEqual(10_000, $delay);
+        }
+    }
+
+    public function testDecorrelatedJitterNeverGoesBelowBase(): void
+    {
+        $backoff = new JitteredBackoff(baseDelayMs: 50, maxDelayMs: 5_000, mode: JitterMode::Decorrelated);
+
+        for ($i = 0; $i < 50; ++$i) {
+            $delay = $backoff->calculateDelay($i + 1);
+            self::assertGreaterThanOrEqual(1, $delay);
+            self::assertLessThanOrEqual(5_000, $delay);
+        }
+    }
+
+    public function testHasJitterAlwaysReturnsTrue(): void
+    {
+        self::assertTrue((new JitteredBackoff())->hasJitter());
+    }
+
+    public function testDelayNeverExceedsMaximum(): void
+    {
+        $backoff = new JitteredBackoff(baseDelayMs: 1_000, maxDelayMs: 2_000, mode: JitterMode::Full);
+
+        for ($i = 0; $i < 100; ++$i) {
+            self::assertLessThanOrEqual(2_000, $backoff->calculateDelay(10));
+        }
+    }
+}

@@ -1,0 +1,106 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\AsyncPrimitives\Tests\Integration;
+
+use KaririCode\AsyncPrimitives\Retry\RetryConfiguration;
+use KaririCode\AsyncPrimitives\Exception\RetryFailedException;
+use KaririCode\AsyncPrimitives\Integration\ArfaBridge;
+use KaririCode\AsyncPrimitives\Pool\PoolConfiguration;
+use KaririCode\AsyncPrimitives\Retry\FixedBackoff;
+use KaririCode\AsyncPrimitives\Tests\Fixture\FakeResource;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\TestCase;
+
+#[CoversClass(ArfaBridge::class)]
+final class ArfaBridgeTest extends TestCase
+{
+    public function testExecuteSuccessRecordsMetrics(): void
+    {
+        $bridge = new ArfaBridge(new RetryConfiguration(new FixedBackoff(1)));
+
+        $result = $bridge->execute('test.op', fn() => 42);
+
+        self::assertSame(42, $result);
+
+        $snapshot = $bridge->metrics->snapshot();
+        self::assertSame(1, $snapshot->counters['test.op.success'] ?? 0);
+        self::assertArrayHasKey('test.op', $snapshot->latencies);
+    }
+
+    public function testExecuteFailureRecordsMetrics(): void
+    {
+        $bridge = new ArfaBridge(new RetryConfiguration(new FixedBackoff(1), maxAttempts: 2));
+
+        try {
+            $bridge->execute(
+                'failing.op',
+                fn() => throw new \RuntimeException('fail'),
+                maxAttempts: 1,
+            );
+        } catch (RetryFailedException) {
+        }
+
+        $snapshot = $bridge->metrics->snapshot();
+        self::assertSame(1, $snapshot->counters['failing.op.failure'] ?? 0);
+    }
+
+    public function testExecuteRetriesBeforeSuccess(): void
+    {
+        $bridge = new ArfaBridge(new RetryConfiguration(new FixedBackoff(1), maxAttempts: 5));
+
+        $attempts = 0;
+        $result = $bridge->execute('retry.op', function () use (&$attempts) {
+            ++$attempts;
+            if ($attempts < 3) {
+                throw new \RuntimeException('transient');
+            }
+
+            return 'recovered';
+        });
+
+        self::assertSame('recovered', $result);
+    }
+
+    public function testCreatePoolReturnsConfiguredPool(): void
+    {
+        $bridge = new ArfaBridge();
+        $counter = 0;
+
+        $pool = $bridge->createPool(
+            factory: fn() => new FakeResource('r-' . ++$counter),
+            config: new PoolConfiguration(minSize: 2, maxSize: 5, warmupOnCreate: true),
+        );
+
+        self::assertSame(2, $pool->idleCount);
+
+        $resource = $pool->acquire();
+        self::assertInstanceOf(FakeResource::class, $resource);
+
+        $pool->close();
+    }
+
+    public function testEndToEndRetryPoolTimeout(): void
+    {
+        $bridge = new ArfaBridge(new RetryConfiguration(new FixedBackoff(1), maxAttempts: 3));
+
+        // Simulate a service that fails once then succeeds
+        $callCount = 0;
+
+        $result = $bridge->execute('e2e.service', function () use (&$callCount) {
+            ++$callCount;
+            if ($callCount === 1) {
+                throw new \RuntimeException('connection reset');
+            }
+
+            return ['status' => 'ok', 'data' => [1, 2, 3]];
+        });
+
+        self::assertSame('ok', $result['status']);
+        self::assertSame(2, $callCount);
+
+        $snapshot = $bridge->metrics->snapshot();
+        self::assertSame(1, $snapshot->counters['e2e.service.success']);
+    }
+}

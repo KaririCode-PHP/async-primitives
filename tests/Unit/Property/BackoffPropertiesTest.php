@@ -1,0 +1,78 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\AsyncPrimitives\Tests\Unit\Property;
+
+use Eris\Generators;
+use Eris\TestTrait;
+use KaririCode\AsyncPrimitives\Retry\BackoffRetryPolicy;
+use KaririCode\AsyncPrimitives\Retry\ExponentialBackoff;
+use KaririCode\AsyncPrimitives\Retry\FixedBackoff;
+use KaririCode\AsyncPrimitives\Retry\JitterMode;
+use KaririCode\AsyncPrimitives\Retry\JitteredBackoff;
+use KaririCode\AsyncPrimitives\Retry\LinearBackoff;
+use KaririCode\AsyncPrimitives\Retry\RetryConfiguration;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Backoff strategies and the retry policy keep the bounds they document.
+ *
+ * Property-based (Spec V4.3.3 §19.3): each property runs over generated
+ * inputs; a failure is shrunk to the smallest counterexample, and ERIS_SEED
+ * reproduces a run.
+ */
+final class BackoffPropertiesTest extends TestCase
+{
+    use TestTrait;
+
+    public function testExponentialDelaysGrowUpToTheCap(): void
+    {
+        $this->forAll(Generators::choose(1, 1_000), Generators::choose(1, 60_000), Generators::choose(1, 40))
+            ->then(function (int $base, int $cap, int $attempt): void {
+                $backoff = new ExponentialBackoff(baseDelayMs: $base, multiplier: 2.0, maxDelayMs: max($base, $cap), jitterFactor: 0.0);
+
+                self::assertLessThanOrEqual($backoff->maxDelayMs, $backoff->calculateDelay($attempt));
+                self::assertLessThanOrEqual($backoff->calculateDelay($attempt + 1), $backoff->calculateDelay($attempt), 'never shrinks');
+            });
+    }
+
+    public function testLinearDelaysAreBaseTimesAttemptCapped(): void
+    {
+        $this->forAll(Generators::choose(1, 1_000), Generators::choose(1, 60_000), Generators::choose(1, 100))
+            ->then(function (int $base, int $cap, int $attempt): void {
+                self::assertSame(min($base * $attempt, $cap), (new LinearBackoff($base, $cap))->calculateDelay($attempt));
+            });
+    }
+
+    public function testFixedDelaysNeverChange(): void
+    {
+        $this->forAll(Generators::choose(0, 10_000), Generators::choose(1, 100))
+            ->then(function (int $delay, int $attempt): void {
+                self::assertSame($delay, (new FixedBackoff($delay))->calculateDelay($attempt));
+            });
+    }
+
+    public function testEveryJitterModeStaysBetweenOneMillisecondAndTheCap(): void
+    {
+        $this->forAll(Generators::choose(1, 1_000), Generators::choose(1, 60_000), Generators::choose(1, 30), Generators::elements(JitterMode::Full, JitterMode::Equal, JitterMode::Decorrelated))
+            ->then(function (int $base, int $cap, int $attempt, JitterMode $mode): void {
+                $backoff = new JitteredBackoff(baseDelayMs: $base, maxDelayMs: max($base, $cap), mode: $mode);
+                $delay = $backoff->calculateDelay($attempt);
+
+                self::assertGreaterThanOrEqual(1, $delay);
+                self::assertLessThanOrEqual($backoff->maxDelayMs, $delay);
+            });
+    }
+
+    public function testThePolicyRetriesOnlyWhileTheBudgetLasts(): void
+    {
+        $this->forAll(Generators::choose(1, 10), Generators::choose(1, 20))
+            ->then(function (int $maxAttempts, int $attempt): void {
+                $policy = new BackoffRetryPolicy(new RetryConfiguration(new FixedBackoff(5), $maxAttempts));
+
+                self::assertSame($attempt < $maxAttempts, $policy->shouldRetry(new \RuntimeException('transient'), $attempt));
+                self::assertGreaterThanOrEqual(0, $policy->delayMilliseconds(new \RuntimeException('transient'), $attempt));
+            });
+    }
+}

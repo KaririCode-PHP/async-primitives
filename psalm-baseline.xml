@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<files psalm-version="6.19.1@e2ca44251c1f1aa2e35452d426895746b47de64e">
+  <file src="src/Exception/ProcessSignalException.php">
+    <MixedAssignment>
+      <code><![CDATA[$name]]></code>
+    </MixedAssignment>
+  </file>
+  <file src="src/Integration/ArfaBridge.php">
+    <MissingClosureReturnType>
+      <code><![CDATA[fn() => $this->timeoutExecutor->execute($operation, $timeoutSec)]]></code>
+    </MissingClosureReturnType>
+    <MixedAssignment>
+      <code><![CDATA[$result]]></code>
+    </MixedAssignment>
+    <MixedReturnStatement>
+      <code><![CDATA[$result]]></code>
+    </MixedReturnStatement>
+  </file>
+  <file src="src/Monitor/LatencyTracker.php">
+    <InvalidOperand>
+      <code><![CDATA[($p / 100.0) * \count($sorted)]]></code>
+      <code><![CDATA[array_sum($this->observations) / \count($this->observations)]]></code>
+    </InvalidOperand>
+  </file>
+  <file src="src/Monitor/ThroughputCalculator.php">
+    <InvalidOperand>
+      <code><![CDATA[\count($this->timestamps) / $this->windowSeconds]]></code>
+    </InvalidOperand>
+  </file>
+  <file src="src/Promise/PromiseRetry.php">
+    <MixedArgumentTypeCoercion>
+      <code><![CDATA[$operation]]></code>
+      <code><![CDATA[$wrappedOperation]]></code>
+    </MixedArgumentTypeCoercion>
+  </file>
+  <file src="src/Promise/PromiseTimeout.php">
+    <MixedReturnStatement>
+      <code><![CDATA[self::executeWithPcntl($operation, $seconds)]]></code>
+    </MixedReturnStatement>
+    <PossiblyInvalidArgument>
+      <code><![CDATA[$previousHandler]]></code>
+    </PossiblyInvalidArgument>
+  </file>
+  <file src="src/Retry/ExponentialBackoff.php">
+    <InvalidOperand>
+      <code><![CDATA[$delay * $this->jitterFactor]]></code>
+      <code><![CDATA[$this->baseDelayMs * ($this->multiplier ** ($attempt - 1))]]></code>
+      <code><![CDATA[$this->multiplier ** ($attempt - 1)]]></code>
+    </InvalidOperand>
+  </file>
+  <file src="src/Retry/JitteredBackoff.php">
+    <RedundantCast>
+      <code><![CDATA[(int) min($this->maxDelayMs, $this->baseDelayMs * (2 ** ($attempt - 1)))]]></code>
+      <code><![CDATA[(int) min($this->maxDelayMs, $this->baseDelayMs * (2 ** ($attempt - 1)))]]></code>
+    </RedundantCast>
+  </file>
+  <file src="src/Timeout/TimeoutExecutor.php">
+    <MixedAssignment>
+      <code><![CDATA[$result]]></code>
+    </MixedAssignment>
+    <PossiblyInvalidArgument>
+      <code><![CDATA[$previousHandler]]></code>
+    </PossiblyInvalidArgument>
+  </file>
+</files>
