@@ -7,8 +7,11 @@ namespace KaririCode\AsyncPrimitives\Tests\Unit\EventLoop;
 use KaririCode\AsyncPrimitives\Contract\AsyncRuntime;
 use KaririCode\AsyncPrimitives\EventLoop\NativeRuntime;
 use KaririCode\AsyncPrimitives\EventLoop\RuntimeRegistry;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
+#[CoversClass(RuntimeRegistry::class)]
+#[CoversClass(NativeRuntime::class)]
 final class RuntimeRegistryTest extends TestCase
 {
     public function testFallsBackToTheNativeRuntime(): void
@@ -30,6 +33,20 @@ final class RuntimeRegistryTest extends TestCase
         self::assertSame($registry->detect(), $registry->detect());
     }
 
+    public function testTheFallbackIsRememberedToo(): void
+    {
+        $registry = new RuntimeRegistry($this->runtime('missing', false));
+
+        self::assertSame($registry->detect(), $registry->detect(), 'one NativeRuntime per registry, not one per call');
+    }
+
+    public function testCandidatesMayBeNamed(): void
+    {
+        $registry = new RuntimeRegistry(swoole: $this->runtime('swoole', false), revolt: $this->runtime('revolt', true));
+
+        self::assertSame('revolt', $registry->detect()->name);
+    }
+
     public function testRegistriesDoNotShareTheirDecision(): void
     {
         $custom = new RuntimeRegistry($this->runtime('custom', true));
@@ -44,7 +61,10 @@ final class RuntimeRegistryTest extends TestCase
         $capabilities = (new RuntimeRegistry())->capabilities();
 
         self::assertSame('native', $capabilities['name']);
+        self::assertSame(['name', 'coroutines', 'signals', 'timers'], array_keys($capabilities));
+        self::assertSame('native', $capabilities['name']);
         self::assertFalse($capabilities['coroutines']);
+        self::assertSame(\function_exists('pcntl_signal'), $capabilities['signals']);
         self::assertTrue($capabilities['timers']);
     }
 
@@ -75,7 +95,7 @@ final class RuntimeRegistryTest extends TestCase
 
             public function sleep(int $milliseconds): void {}
 
-            public function delay(int $milliseconds, callable $callback): string|int
+            public function delay(int $milliseconds, callable $callback): int
             {
                 return 0;
             }

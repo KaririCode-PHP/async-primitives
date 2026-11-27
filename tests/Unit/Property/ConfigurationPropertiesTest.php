@@ -12,6 +12,7 @@ use KaririCode\AsyncPrimitives\Pool\PoolConfiguration;
 use KaririCode\AsyncPrimitives\Retry\FixedBackoff;
 use KaririCode\AsyncPrimitives\Retry\RetryConfiguration;
 use KaririCode\AsyncPrimitives\Timeout\TimeoutConfiguration;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -21,6 +22,12 @@ use PHPUnit\Framework\TestCase;
  * inputs; a failure is shrunk to the smallest counterexample, and ERIS_SEED
  * reproduces a run.
  */
+#[CoversClass(PoolConfiguration::class)]
+#[CoversClass(RetryConfiguration::class)]
+#[CoversClass(TimeoutConfiguration::class)]
+#[CoversClass(LatencyTracker::class)]
+#[CoversClass(FixedBackoff::class)]
+#[CoversClass(InvalidConfigurationException::class)]
 final class ConfigurationPropertiesTest extends TestCase
 {
     use TestTrait;
@@ -55,20 +62,21 @@ final class ConfigurationPropertiesTest extends TestCase
     {
         $this->forAll(Generators::seq(Generators::choose(1, 10_000)))
             ->then(function (array $samples): void {
-                if ($samples === []) {
+                $durations = array_map(static fn(int $sample): float => (float) $sample, array_filter($samples, is_int(...)));
+                if ($durations === []) {
                     $this->addToAssertionCount(1);
 
                     return;
                 }
                 $tracker = new LatencyTracker();
-                foreach ($samples as $sample) {
-                    $tracker->record((float) $sample);
+                foreach ($durations as $duration) {
+                    $tracker->record($duration);
                 }
 
                 self::assertLessThanOrEqual($tracker->p95(), $tracker->p50());
                 self::assertLessThanOrEqual($tracker->p99(), $tracker->p95());
-                self::assertGreaterThanOrEqual((float) min($samples), $tracker->p50());
-                self::assertLessThanOrEqual((float) max($samples), $tracker->p99());
+                self::assertGreaterThanOrEqual(min($durations), $tracker->p50());
+                self::assertLessThanOrEqual(max($durations), $tracker->p99());
             });
     }
 

@@ -79,15 +79,17 @@ final class RetryExecutorTest extends TestCase
             isRetriable: fn(\Throwable $e) => $e->getCode() === 503,
         );
         $attempts = 0;
+        $failure = new \RuntimeException('not retriable', 400);
 
         try {
-            $executor->execute(function () use (&$attempts) {
+            $executor->execute(function () use (&$attempts, $failure) {
                 ++$attempts;
-                throw new \RuntimeException('not retriable', 400);
+                throw $failure;
             }, maxAttempts: 5);
-        } catch (RetryFailedException $e) {
-            // Must report actual attempts (1), not maxAttempts (5)
-            self::assertSame(1, $e->attempts);
+            self::fail('the failure propagates');
+        } catch (\RuntimeException $e) {
+            // Not wrapped: a failure the policy never retries keeps its type and family
+            self::assertSame($failure, $e);
         }
 
         self::assertSame(1, $attempts);
@@ -106,13 +108,15 @@ final class RetryExecutorTest extends TestCase
         self::assertSame('configured', $result);
     }
 
-    public function testRetryConfigurationDefaultRetriableReturnsTrueForAllExceptions(): void
+    public function testTheDefaultClassificationRetriesForeignExceptionsButNotLogicErrors(): void
     {
         $config = new RetryConfiguration(
             backoff: new FixedBackoff(1),
         );
 
         self::assertTrue($config->shouldRetry(new \RuntimeException()));
-        self::assertTrue($config->shouldRetry(new \InvalidArgumentException()));
+        self::assertTrue($config->shouldRetry(new \Exception()));
+        self::assertFalse($config->shouldRetry(new \InvalidArgumentException()), 'a LogicException fails the same way again');
+        self::assertFalse($config->shouldRetry(new \TypeError()), 'an engine Error is a bug, not a transient fault');
     }
 }

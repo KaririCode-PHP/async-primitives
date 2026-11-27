@@ -9,8 +9,12 @@ use KaririCode\AsyncPrimitives\Retry\RetryConfiguration;
 use KaririCode\AsyncPrimitives\Retry\RetryExecutor;
 use KaririCode\Contract\Exception\Configuration;
 use KaririCode\Contract\Exception\Runtime;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
+#[CoversClass(RetryConfiguration::class)]
+#[CoversClass(RetryExecutor::class)]
+#[CoversClass(FixedBackoff::class)]
 final class TransientFailureTest extends TestCase
 {
     public function testOnlyTheRuntimeFamilyAndForeignThrowablesAreTransient(): void

@@ -9,10 +9,11 @@ use Eris\TestTrait;
 use KaririCode\AsyncPrimitives\Retry\BackoffRetryPolicy;
 use KaririCode\AsyncPrimitives\Retry\ExponentialBackoff;
 use KaririCode\AsyncPrimitives\Retry\FixedBackoff;
-use KaririCode\AsyncPrimitives\Retry\JitterMode;
 use KaririCode\AsyncPrimitives\Retry\JitteredBackoff;
+use KaririCode\AsyncPrimitives\Retry\JitterMode;
 use KaririCode\AsyncPrimitives\Retry\LinearBackoff;
 use KaririCode\AsyncPrimitives\Retry\RetryConfiguration;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -22,6 +23,12 @@ use PHPUnit\Framework\TestCase;
  * inputs; a failure is shrunk to the smallest counterexample, and ERIS_SEED
  * reproduces a run.
  */
+#[CoversClass(ExponentialBackoff::class)]
+#[CoversClass(LinearBackoff::class)]
+#[CoversClass(FixedBackoff::class)]
+#[CoversClass(JitteredBackoff::class)]
+#[CoversClass(BackoffRetryPolicy::class)]
+#[CoversClass(RetryConfiguration::class)]
 final class BackoffPropertiesTest extends TestCase
 {
     use TestTrait;
@@ -41,6 +48,8 @@ final class BackoffPropertiesTest extends TestCase
     {
         $this->forAll(Generators::choose(1, 1_000), Generators::choose(1, 60_000), Generators::choose(1, 100))
             ->then(function (int $base, int $cap, int $attempt): void {
+                $cap = max($base, $cap);
+
                 self::assertSame(min($base * $attempt, $cap), (new LinearBackoff($base, $cap))->calculateDelay($attempt));
             });
     }

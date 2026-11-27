@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\AsyncPrimitives\Tests\Unit\Promise;
 
-use KaririCode\AsyncPrimitives\Retry\RetryConfiguration;
-use KaririCode\AsyncPrimitives\Exception\TimeoutException;
 use KaririCode\AsyncPrimitives\Promise\PromiseFallback;
 use KaririCode\AsyncPrimitives\Promise\PromiseRetry;
 use KaririCode\AsyncPrimitives\Promise\PromiseTimeout;
 use KaririCode\AsyncPrimitives\Retry\FixedBackoff;
+use KaririCode\AsyncPrimitives\Retry\RetryConfiguration;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
@@ -56,7 +55,7 @@ final class PromiseHelpersTest extends TestCase
     public function testFallbackThrowsWhenAllFail(): void
     {
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('All fallback operations failed');
+        $this->expectExceptionMessage('All 2 operation(s) of the fallback chain failed');
 
         PromiseFallback::withFallbacks(
             fn() => throw new \RuntimeException('primary'),

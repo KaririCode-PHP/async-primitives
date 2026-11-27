@@ -122,7 +122,7 @@ final class TimeoutExecutorTest extends TestCase
 
         self::assertNotNull($caught);
         self::assertStringContainsString('not interrupted', $caught->getMessage());
-        self::assertSame(1200, $caught->getCode());
+        self::assertSame(1201, $caught->getCode());
         self::assertTrue($caught->operationCompleted);
     }
 }

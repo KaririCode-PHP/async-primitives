@@ -6,16 +6,26 @@ namespace KaririCode\AsyncPrimitives\Tests\Unit\Clock;
 
 use KaririCode\AsyncPrimitives\Clock\SystemClock;
 use KaririCode\AsyncPrimitives\Monitor\InMemoryMetricsCollector;
+use KaririCode\AsyncPrimitives\Monitor\InMemoryMetricsSnapshot;
+use KaririCode\AsyncPrimitives\Monitor\LatencyTracker;
 use KaririCode\AsyncPrimitives\Monitor\ThroughputCalculator;
 use KaririCode\AsyncPrimitives\Retry\ExponentialBackoff;
 use KaririCode\AsyncPrimitives\Retry\JitteredBackoff;
 use KaririCode\AsyncPrimitives\Retry\JitterMode;
 use KaririCode\AsyncPrimitives\Tests\Fixture\ManualClock;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Random\Engine\Xoshiro256StarStar;
 use Random\Randomizer;
 
 /** Spec V4.3.3 §19.2: time and randomness cross the boundary through injectable doubles. */
+#[CoversClass(SystemClock::class)]
+#[CoversClass(InMemoryMetricsCollector::class)]
+#[CoversClass(InMemoryMetricsSnapshot::class)]
+#[CoversClass(ThroughputCalculator::class)]
+#[CoversClass(LatencyTracker::class)]
+#[CoversClass(ExponentialBackoff::class)]
+#[CoversClass(JitteredBackoff::class)]
 final class DeterminismTest extends TestCase
 {
     public function testTheSystemClockReadsTheWallClock(): void

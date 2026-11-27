@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\AsyncPrimitives\Tests\Integration;
 
-use KaririCode\AsyncPrimitives\Retry\RetryConfiguration;
-use KaririCode\AsyncPrimitives\Exception\RetryFailedException;
 use KaririCode\AsyncPrimitives\Integration\ArfaBridge;
 use KaririCode\AsyncPrimitives\Pool\PoolConfiguration;
 use KaririCode\AsyncPrimitives\Retry\FixedBackoff;
+use KaririCode\AsyncPrimitives\Retry\RetryConfiguration;
 use KaririCode\AsyncPrimitives\Tests\Fixture\FakeResource;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -29,6 +28,21 @@ final class ArfaBridgeTest extends TestCase
         self::assertArrayHasKey('test.op', $snapshot->latencies);
     }
 
+    public function testTheLatencyOfTheWholeCallIsRecordedInMilliseconds(): void
+    {
+        $bridge = new ArfaBridge(new RetryConfiguration(new FixedBackoff(0)));
+
+        $bridge->execute('slow.op', static function (): string {
+            usleep(20_000);
+
+            return 'done';
+        });
+
+        $latency = $bridge->metrics->snapshot()->latencies['slow.op'];
+        self::assertGreaterThanOrEqual(20.0, $latency);
+        self::assertLessThan(1_000.0, $latency);
+    }
+
     public function testExecuteFailureRecordsMetrics(): void
     {
         $bridge = new ArfaBridge(new RetryConfiguration(new FixedBackoff(1), maxAttempts: 2));
@@ -39,7 +53,8 @@ final class ArfaBridgeTest extends TestCase
                 fn() => throw new \RuntimeException('fail'),
                 maxAttempts: 1,
             );
-        } catch (RetryFailedException) {
+        } catch (\RuntimeException) {
+            // One attempt allowed, so nothing was retried and the failure is not wrapped
         }
 
         $snapshot = $bridge->metrics->snapshot();

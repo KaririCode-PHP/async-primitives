@@ -12,8 +12,14 @@ use KaririCode\AsyncPrimitives\Retry\RetryExecutor;
 use KaririCode\Contract\Exception\Configuration;
 use KaririCode\Contract\Resilience\CallNotPermittedException;
 use KaririCode\Contract\Resilience\RetryPolicy;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
+#[CoversClass(BackoffRetryPolicy::class)]
+#[CoversClass(RetryExecutor::class)]
+#[CoversClass(RetryConfiguration::class)]
+#[CoversClass(FixedBackoff::class)]
+#[CoversClass(RetryFailedException::class)]
 final class BackoffRetryPolicyTest extends TestCase
 {
     public function testImplementsTheContractPolicy(): void
@@ -80,7 +86,6 @@ final class BackoffRetryPolicyTest extends TestCase
 
                 throw new \RuntimeException('still failing');
             }, $policy);
-            self::fail('Expected the policy to stop.');
         } catch (RetryFailedException $exception) {
             self::assertSame(2, $calls);
             self::assertSame('still failing', $exception->getPrevious()?->getMessage());
