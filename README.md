@@ -1,29 +1,13 @@
-# KaririCode\AsyncPrimitives
+# KaririCode Async Primitives
 
-> Part of the KaririCode Framework — ARFA 1.3, Spec V4.0 (conformance level 1).
+The building blocks the KaririCode async stack shares, for PHP 8.4: retries
+with backoff (and kariricode/contract's `RetryPolicy`), resource pools, time
+limits, in-process metrics, runtime detection and graceful shutdown on
+signals. There is no event loop here — everything works in plain PHP, in
+PHP-FPM or a CLI worker — and [kariricode/eventloop](https://github.com/KaririCode-PHP/eventloop),
+kariricode/async and kariricode/queue build on it.
 
-Resilience and runtime utilities with no runtime dependencies: retries with
-pluggable backoff, resource pools, metrics collection and process signal
-handling. The contracts defined here (`BackoffStrategy`, `MetricsCollector`)
-are shared by `kariricode/eventloop`, `kariricode/async` and `kariricode/queue`.
-
-## Why KaririCode\AsyncPrimitives
-
-- **No runtime dependencies** — `require` holds only PHP 8.4.
-- **Retries you can tune** — exponential, linear, fixed and jittered backoff
-  behind one `BackoffStrategy` contract, plus a predicate that decides which
-  failures are worth retrying.
-- **Pools with health checks** — `GenericPool` creates resources on demand
-  up to a maximum, checks health on acquire and closes idle ones.
-- **One metrics contract for the async stack** — counters, gauges and
-  latencies through `MetricsCollector`; `InMemoryMetricsCollector` for tests
-  and small services.
-
-### When not to use it
-
-It does not do asynchronous I/O (see `kariricode/eventloop`), and it has no
-circuit breaker or rate limiter — the framework provides those in
-`kariricode/circuit-breaker` and `kariricode/rate-limiter`.
+[![CI](https://github.com/KaririCode-PHP/async-primitives/actions/workflows/ci.yml/badge.svg)](https://github.com/KaririCode-PHP/async-primitives/actions/workflows/ci.yml)
 
 ## Installation
 
@@ -31,33 +15,35 @@ circuit breaker or rate limiter — the framework provides those in
 composer require kariricode/async-primitives
 ```
 
-`ext-pcntl` is needed for signal handling; `psr/log` is optional.
+Requires PHP 8.4. ext-pcntl is suggested: without it a time limit cannot
+interrupt the code it guards, and no signal is caught.
 
-## Quick Start
+## Retries
 
 ```php
 use KaririCode\AsyncPrimitives\Retry\ExponentialBackoff;
 use KaririCode\AsyncPrimitives\Retry\RetryExecutor;
 
-$retry = new RetryExecutor(
-    new ExponentialBackoff(baseDelayMs: 100, maxDelayMs: 2_000),
-    isRetriable: static fn (\Throwable $e): bool => $e instanceof \RuntimeException,
-);
+$retry = new RetryExecutor(new ExponentialBackoff(baseDelayMs: 100, maxDelayMs: 2_000));
 
 $rates = $retry->execute(static fn (): array => $client->fetchRates(), maxAttempts: 4);
 ```
 
-A failure rejected by the predicate stops the retries at once. Either way
-the caller receives `RetryFailedException` (1000), with the last error as
-`getPrevious()`.
+Which failures are retried: a kariricode/contract `Runtime` failure, and any
+exception from outside the contract (`PDOException`, a client library's
+`RuntimeException`). Never retried: the other contract families
+(Validation, Configuration …), engine errors such as `TypeError`, and
+`LogicException`. Pass `isRetriable:` to decide yourself.
 
-### Retry policy of kariricode/contract
+What the caller receives: a failure that is not retried propagates as it
+was thrown, so an HTTP edge still maps its family; a retriable failure that
+outlasts the attempts ends in `RetryFailedException` (1000), with the last
+failure as `getPrevious()`. The waits block the process (`usleep()`).
 
-`BackoffRetryPolicy` implements `KaririCode\Contract\Resilience\RetryPolicy`
-(contract ADR-004): an attempt budget, the error's family (only `Runtime`
-failures are retried by default) and a `BackoffStrategy` for the wait,
-stretched to a circuit breaker's `retryAfterSeconds`. `RetryExecutor::run()`
-drives any implementation of that port.
+`BackoffRetryPolicy` implements `KaririCode\Contract\Resilience\RetryPolicy`,
+and `RetryExecutor::run()` drives any implementation of that port. A circuit
+breaker's `CallNotPermittedException::$retryAfterSeconds` stretches the
+wait.
 
 ```php
 use KaririCode\AsyncPrimitives\Retry\BackoffRetryPolicy;
@@ -67,43 +53,71 @@ use KaririCode\AsyncPrimitives\Retry\RetryExecutor;
 $rates = RetryExecutor::run(static fn (): array => $client->fetchRates(), BackoffRetryPolicy::default());
 ```
 
-## Time and Randomness
+### Backoff strategies
 
-Code that needs "now" takes a PSR-20 `ClockInterface` (`Clock\SystemClock` in
-production); intervals and timeouts inside one process use `hrtime()`, which
-is monotonic. Jitter draws from an injectable `Random\Randomizer`, so a seeded
-engine makes it reproducible:
+All delays are whole milliseconds, never above `maxDelayMs`; `$attempt` is
+the number of calls that already failed.
+
+| Strategy | Delay |
+|---|---|
+| `FixedBackoff(250)` | 250 every time |
+| `LinearBackoff(200, 2_000)` | 200, 400, 600 … up to 2 000 |
+| `ExponentialBackoff(100, 2.0, 30_000, 0.1)` | 100, 200, 400 … up to 30 000, minus up to 10 % jitter |
+| `JitteredBackoff(100, 30_000, JitterMode::Full)` | random(0, cap), cap = 100 × 2^(attempt − 1) |
+| `JitterMode::Equal` | cap/2 + random(0, cap/2) |
+| `JitterMode::Decorrelated` | random(base, previous × 3), restarting at attempt 1 |
+
+Jitter draws from an injectable `Random\Randomizer`; a seeded engine makes it
+reproducible in tests.
+
+## Time limits
 
 ```php
-use KaririCode\AsyncPrimitives\Retry\JitteredBackoff;
-use KaririCode\AsyncPrimitives\Retry\JitterMode;
-use Random\Engine\Xoshiro256StarStar;
-use Random\Randomizer;
+use KaririCode\AsyncPrimitives\Timeout\TimeoutConfiguration;
+use KaririCode\AsyncPrimitives\Timeout\TimeoutExecutor;
 
-$backoff = new JitteredBackoff(100, 10_000, JitterMode::Full, new Randomizer(new Xoshiro256StarStar(42)));
+$timeouts = new TimeoutExecutor(new TimeoutConfiguration(defaultSeconds: 5.0, message: 'warehouse report'));
+$report = $timeouts->execute(static fn (): array => $warehouse->buildReport());
 ```
 
-## Resource Pools
+- With ext-pcntl, outside a fiber, a SIGALRM interrupts the operation:
+  `TimeoutException::exceeded()` (1200). The alarm works in whole seconds (a
+  0.3 s limit fires after 1 s); the previous handler and any enclosing alarm
+  are restored.
+- Without pcntl, or inside a fiber, nothing can be interrupted. An operation
+  that returns past its limit fails with `TimeoutException::completedLate()`
+  (1201): its effects have happened, so do not blindly retry side-effecting
+  work on it. `$e->operationCompleted` tells the two cases apart.
+
+`PromiseTimeout::withTimeout($operation, 2.0)` does the same for one call.
+
+## Resource pools
 
 ```php
 use KaririCode\AsyncPrimitives\Pool\GenericPool;
 use KaririCode\AsyncPrimitives\Pool\PoolConfiguration;
 
 $pool = new GenericPool(
-    static fn (): Connection => new Connection($dsn), // implements PoolableResource
-    new PoolConfiguration(minSize: 2, maxSize: 10),
+    static fn (): Connection => Connection::open($dsn), // implements PoolableResource
+    new PoolConfiguration(minSize: 2, maxSize: 10, maxIdleTimeSec: 300),
 );
 
 $connection = $pool->acquire();
 try {
-    // use the connection
+    $connection->query('SELECT 1');
 } finally {
     $pool->release($connection);
 }
 ```
 
-`PoolableResource` requires `isHealthy()`, `reset()`, `close()` and `id()`.
-Acquiring beyond `maxSize` raises `PoolExhaustedException` (1100).
+- `release()` resets the resource at once (rolling back what the borrower
+  left open) and closes it when `reset()` fails; a second `release()` of the
+  same resource does nothing.
+- `acquire()` closes idle resources that waited longer than
+  `maxIdleTimeSec` (0 keeps them) or fail the health check, and never waits:
+  beyond `maxSize` it throws `PoolExhaustedException` (1100).
+- `$pool->statistics` counts acquisitions, releases, creations, closes, idle
+  evictions, failed health checks and exhaustion.
 
 ## Metrics
 
@@ -113,113 +127,95 @@ use KaririCode\AsyncPrimitives\Monitor\InMemoryMetricsCollector;
 $metrics = new InMemoryMetricsCollector();
 $metrics->increment('orders.imported');
 $metrics->recordLatency('orders.import', 12.5);
-$metrics->snapshot()->counters; // ['orders.imported' => 1]
+
+$metrics->snapshot()->counters;            // ['orders.imported' => 1]
+$metrics->tracker('orders.import')?->p99(); // 12.5
 ```
 
-## Timeouts
+`LatencyTracker` keeps the last 1 024 durations of an operation (nearest-rank
+percentiles); `ThroughputCalculator` counts operations per second over a
+sliding window. Both read time from an injectable PSR-20 clock.
+
+## Workers and signals
 
 ```php
+use KaririCode\AsyncPrimitives\Process\WorkerRunner;
+
+$runner = new WorkerRunner(sleepMs: 100);
+$runner->run(static function (int $iteration) use ($queue): bool {
+    $queue->processNext();
+
+    return true; // false stops the loop
+});
+```
+
+The runner stops between ticks on SIGTERM or SIGINT (`GracefulShutdown`,
+ext-pcntl), on `requestShutdown()`, or after `maxIterations`.
+`SignalHandler::on($signal, $listener)` lets several listeners share a
+signal; it refuses SIGKILL and SIGSTOP with `ProcessSignalException`
+(1400).
+
+## One entry point
+
+`ArfaBridge` combines the pieces for resilient I/O: retries, a limit per
+attempt and metrics per operation.
+
+```php
+use KaririCode\AsyncPrimitives\Integration\ArfaBridge;
+use KaririCode\AsyncPrimitives\Retry\ExponentialBackoff;
+use KaririCode\AsyncPrimitives\Retry\RetryConfiguration;
 use KaririCode\AsyncPrimitives\Timeout\TimeoutConfiguration;
-use KaririCode\AsyncPrimitives\Timeout\TimeoutExecutor;
 
-$timeout = new TimeoutExecutor(new TimeoutConfiguration(defaultSeconds: 5.0));
-$report = $timeout->execute(static fn (): array => $warehouse->buildReport());
+$bridge = new ArfaBridge(new RetryConfiguration(new ExponentialBackoff(), maxAttempts: 3), new TimeoutConfiguration(2.0));
+$rates = $bridge->execute('rates.fetch', static fn (): array => $client->fetchRates());
+
+$bridge->metrics->snapshot()->counters; // ['rates.fetch.success' => 1]
 ```
-
-- With ext-pcntl, outside a fiber, a SIGALRM interrupts the operation and
-  `TimeoutException::exceeded()` (1200) is thrown. The alarm resolution is one
-  second; the previous signal handler and any outer `execute()` alarm are
-  restored.
-- Without pcntl, or inside a fiber, the operation cannot be interrupted. If it
-  finishes late, `TimeoutException::completedLate()` says so — the work is
-  done, so do not blindly retry side-effecting operations on it.
-  `$exception->operationCompleted` tells the two cases apart.
-
-## Process Signals
-
-`SignalHandler::on(int $signal, callable $listener)` registers listeners
-(ext-pcntl), and `GracefulShutdown` records SIGTERM and SIGINT so a
-long-running loop can finish its current unit of work before exiting.
-
-## Error Codes
-
-| Code | Exception | Factories |
-|---|---|---|
-| 1000 | `RetryFailedException` | `allAttemptsFailed()`, `allFallbacksFailed()` |
-| 1100 | `PoolExhaustedException` | `exhausted()` |
-| 1200 | `TimeoutException` | `exceeded()`, `completedLate()` |
-| 1300 | `RuntimeNotDetectedException` | `noRuntime()` |
-| 1400 | `ProcessSignalException` | `registrationFailed()` |
-| 1450 | `InvalidConfigurationException` | `invalidValue()` |
-
-Ranges: 1000–1099 retry, 1100–1199 pool, 1200–1299 timeout, 1300–1399
-runtime detection, 1400–1499 process and signals.
-
-## Ecosystem Position
-
-```
-kariricode/async-primitives  ◄── kariricode/eventloop (suggest: LoopMetricsBridge)
-        ▲                ◄── kariricode/async     (require)
-        └─────────────────── kariricode/queue     (require)
-```
-
-## Architecture
-
-```
-src/
-├── Clock/        SystemClock
-├── Contract/     AsyncRuntime, BackoffStrategy, HealthChecker, MetricsCollector, MetricsSnapshot, Pool, PoolableResource, RetryStrategy
-├── EventLoop/    NativeRuntime, RuntimeRegistry
-├── Exception/    AsyncPrimitivesException, PoolExhaustedException, ProcessSignalException, RetryFailedException, RuntimeNotDetectedException, TimeoutException
-├── Integration/  ArfaBridge
-├── Monitor/      InMemoryMetricsCollector, InMemoryMetricsSnapshot, LatencyTracker, ThroughputCalculator
-├── Pool/         DefaultHealthChecker, GenericPool, PoolConfiguration, PoolStatistics
-├── Process/      GracefulShutdown, SignalHandler, WorkerRunner
-├── Promise/      PromiseFallback, PromiseRetry, PromiseTimeout
-├── Retry/        BackoffRetryPolicy, ExponentialBackoff, FixedBackoff, JitterMode, JitteredBackoff, LinearBackoff, RetryConfiguration, RetryExecutor
-├── Timeout/      TimeoutConfiguration, TimeoutExecutor
-```
-
-Design decisions: `docs/adr/`. Specification: `docs/spec/SPEC-001-async-primitives.md`.
 
 ## Errors
 
-Every exception implements exactly one family of `kariricode/contract`
-(Spec V4.3.3 §8.4): `Runtime` (5), `Configuration` (2); codes stay in 1000–1499. Catch the family to
-decide a response or a retry: only `Runtime` failures may succeed when
-repeated, and the default retry predicate repeats nothing else.
+Every exception is final, implements one kariricode/contract family and
+carries a code from block 1000–1499 (prefix AP) of the ecosystem registry:
+
+| Code | Exception (family) | When |
+|---|---|---|
+| 1000 | `RetryFailedException` (Runtime) | retriable failures used up the attempts |
+| 1001 | `RetryFailedException` (Runtime) | every operation of a fallback chain failed |
+| 1100 | `PoolExhaustedException` (Runtime) | the pool is at `maxSize` |
+| 1200 | `TimeoutException` (Runtime) | interrupted at the limit |
+| 1201 | `TimeoutException` (Runtime) | finished past the limit, not interrupted |
+| 1400 | `ProcessSignalException` (Configuration) | a signal handler could not be installed |
+| 1450 | `InvalidConfigurationException` (Configuration) | a configuration value breaks its rule |
+
+Messages start with `[AP_<code>]` and never repeat input.
 
 ## Development
 
-Tool configuration lives at the repository root (Spec V4.3.3 §31), and every
-quality-gate check is a Composer script (§29.1):
-
 ```bash
 composer install
-composer check       # PER-CS, PHPStan max, Psalm level 1, complexity, tests, conformance
-composer infection   # mutation testing, MSI >= 80% (needs pcov or xdebug)
-composer security    # composer audit --locked
-composer sbom        # CycloneDX 1.5 SBOM from composer.lock
+kcode init          # KaririCode Devkit 1.2.1: installs the pinned toolchain into .kcode/
+composer check      # style, PHPStan (max), Psalm (1), complexity, tests, mutation
+composer security   # composer audit (runtime and toolchain), secret scan
 ```
 
-- `composer.lock` is committed once `kariricode/contract` 2.11 is published; until then Composer cannot resolve it.
-- Psalm runs at level 1 against a baseline of 18 known issues
-  (`psalm-baseline.xml`); the gate is met when the baseline is empty.
-- Types marked `@internal` are implementation details, outside the SemVer promise.
-- CI pins every action to a full commit SHA (`.github/workflows/ci.yml`).
+## Documentation
 
-## Metrics
-
-Measured on 2026-09-30 (PHP 8.4.23):
-
-| Item | Value |
+| Document | Topic |
 |---|---|
-| Source | 41 files, 1,985 non-blank lines |
-| Tests | 597 tests, 4030 assertions |
-| Static analysis | PHPStan level max: 0 errors · Psalm level 1: 18 baseline issues |
-| Runtime dependencies | none |
-| Error codes | 5 exception types/factories, range 1000–1499 |
+| [SPEC-001](docs/spec/SPEC-001-async-primitives.md) | architecture and behaviour |
+| [ADR-001](docs/adr/ADR-001-dependencies.md) | dependencies |
+| [ADR-002](docs/adr/ADR-002-readonly-vs-private-set.md) | readonly classes and `private(set)` |
+| [ADR-003](docs/adr/ADR-003-position-in-the-dependency-graph.md) | position below the async stack, runtimes |
+| [ADR-004](docs/adr/ADR-004-contract-retry-policy.md) | the contract's retry policy, what the retry loop returns |
+| [ADR-005](docs/adr/ADR-005-package-name.md) | package name |
+| [ADR-006](docs/adr/ADR-006-time-and-randomness.md) | time and randomness |
+| [ADR-007](docs/adr/ADR-007-exceptions-and-the-ap-code-block.md) | exceptions, codes 1000–1499 |
+| [ADR-008](docs/adr/ADR-008-toolchain-through-kcode.md) | quality gates |
+| [ADR-009](docs/adr/ADR-009-timeouts.md) | time limits |
+| [ADR-010](docs/adr/ADR-010-pool-lending-rules.md) | pool lending rules |
+| [Quality report](docs/quality/QD-V433-COMPLIANCE.md) | Spec V4.3.3 gates and deviations |
+| [Security policy](SECURITY.md) | reporting, threat model |
 
 ## License
 
-MIT
+MIT. See [LICENSE](LICENSE).

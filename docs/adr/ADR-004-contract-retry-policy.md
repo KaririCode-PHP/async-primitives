@@ -1,7 +1,7 @@
-# ADR-004: Contract Retry Policy
+# ADR-004 — The Contract's Retry Policy, and What the Retry Loop Returns
 
-## Status: Accepted
-## Date: 2026-10-01
+**Status:** Accepted (amended 2026-11-27)
+**Date:** 2026-10-01
 
 ## Context
 
@@ -11,39 +11,73 @@ with the error — `shouldRetry(Throwable $error, int $attempt)` and
 counts the calls already made, all failed. The policy decides; the caller
 counts and waits. The contract's ADR-004 (amendment 2.10.1) assigns the
 default implementation to this package, "an adapter that classifies the
-error and takes the delay from a BackoffStrategy", instead of a new
-`kariricode/retry`, and asks for a Spec V4.3.3 pass on this package's
-interfaces first (parameterless getters such as `getMaxDelay()`).
+error and takes the delay from a BackoffStrategy".
+
+Reviewing the package for publication showed three faults in the loop
+around the policy:
+
+- every stop ended in `RetryFailedException`, a Runtime failure, so a
+  Validation or Configuration failure that was never retried reached the
+  edge as a server error;
+- the default classification retried anything outside the contract,
+  including `TypeError` and `\LogicException`, which fail the same way on
+  every attempt;
+- decorrelated jitter carried its last delay into the next, unrelated retry
+  sequence.
 
 ## Decision
 
-- `BackoffStrategy::getMaxDelay()` and `getBaseDelay()` become the interface
-  properties `$maxDelayMs` and `$baseDelayMs` (Spec V4.3.3: property hooks or
-  public readonly instead of getters).
+- `BackoffStrategy` exposes `$maxDelayMs` and `$baseDelayMs` as interface
+  properties (Spec V4.3.3: no getters).
 - `Retry\BackoffRetryPolicy` implements the port over a
   `RetryConfiguration`: retry while fewer than `maxAttempts` calls were made
-  and the error is retriable (by default `RetryConfiguration::isTransient()`:
-  a `Runtime` failure or one outside the contract); wait the backoff's delay,
-  or a breaker rejection's `retryAfterSeconds` when that is longer.
+  and the error is retriable; wait the backoff's delay, or a breaker
+  rejection's `retryAfterSeconds` when that is longer.
   `BackoffRetryPolicy::default()` is three attempts with exponential backoff
   and full jitter (Brooker, 2015).
-- `RetryExecutor::run(callable, RetryPolicy)` is the decorator for any
-  implementation of the port; `RetryExecutor::execute()` builds a
-  `BackoffRetryPolicy` and delegates to it, so one loop serves both.
+- `RetryConfiguration::isTransient()`, the default classification: a
+  contract failure is retried only in the Runtime family (which includes
+  `CallNotPermittedException`); outside the contract, an engine `\Error`
+  and a `\LogicException` are not retried, any other exception is.
+- `RetryExecutor::run(callable, RetryPolicy)` is the loop for any
+  implementation of the port, and `execute()` builds a `BackoffRetryPolicy`
+  and delegates to it. When the policy stops, the loop asks it once more
+  with `$attempt = 1`: a failure it would not retry even on a fresh budget
+  is rethrown as it was thrown; otherwise the budget is spent and the loop
+  throws `RetryFailedException` (1000) with that failure as previous. A
+  negative delay is treated as 0.
+- Every strategy treats an attempt below 1 as 1 and validates its bounds at
+  construction (InvalidConfigurationException 1450). Exponential jitter
+  takes time off the capped delay instead of adding to it, so the cap holds
+  and clients at the cap still spread out. Decorrelated jitter starts each
+  sequence from `baseDelayMs` at attempt 1.
 
 ## Consequences
 
-- DataFlow, Observability and the Queue can share one retry policy and stop
-  keeping their own loops.
-- Stateless as the contract requires, provided the backoff is: decorrelated
-  jitter remembers the previous delay, so each retry sequence needs its own
-  policy in that mode.
+- An edge that maps families still answers 422 for a Validation failure
+  thrown inside a retried operation; `RetryFailedException` means "a
+  transient failure outlasted the budget".
+- Policies must be stateless, as the contract requires, for the extra
+  `shouldRetry($error, 1)` question to be meaningful; `BackoffRetryPolicy`
+  is, unless its backoff is decorrelated jitter shared between concurrent
+  sequences.
 - `run()` waits with `usleep()`, blocking the process; inside an event loop
-  use `PromiseRetry` or a timer instead.
-- Breaking for implementers of `BackoffStrategy` (getters became properties);
-  4.1.0 is unreleased.
+  use the loop's timers instead.
+
+## Alternatives Considered
+
+- **Always rethrow the last failure, as the contract's example does.**
+  Rejected: callers lose the attempt count of a transient failure that
+  outlasted the budget.
+- **Always wrap.** Rejected: it changes the family of failures that were
+  never retried (the 4.1 review behaviour).
+- **A third policy method telling "not retriable" from "budget spent".**
+  Rejected: the port belongs to kariricode/contract and is already
+  implemented elsewhere; asking with attempt 1 needs no new method.
 
 ## References
+
 - kariricode/contract ADR-004 and its amendment 2.10.1; `Resilience\RetryPolicy`.
 - Brooker, M. (2015). "Exponential Backoff And Jitter". AWS Architecture Blog.
 - KaririCode Spec V4.3.3 §8.4.
+- https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/

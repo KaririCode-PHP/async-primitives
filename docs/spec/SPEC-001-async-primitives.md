@@ -1,71 +1,155 @@
-# SPEC-001: KaririCode\AsyncPrimitives V4.0
+# SPEC-001 — kariricode/async-primitives Architecture
 
-**Version:** 4.0.0  
-**ARFA:** 1.3  
-**Quality Directive:** V4.0  
+**Version:** 4.1.0 · **Spec:** KaririCode V4.3.3 · **ARFA:** 1.3, level 1 · **ASVS:** 5.0, level 1
+**Date:** 2026-11-27 (first written 2026-03-01)
 
-## 1. Purpose
+## 1. Scope
 
-Shared async utilities consumed by 7+ ecosystem components.
-Eliminates retry/pool/timeout duplication that existed across
-Async, Queue, and EventLoop.
+kariricode/async-primitives holds what the KaririCode async stack shares,
+for PHP 8.4 without an event loop: retries with backoff and the
+kariricode/contract `RetryPolicy`, resource pools, time limits, in-process
+metrics, runtime detection, and the loop and signals of a long-running
+worker. kariricode/eventloop, kariricode/async and kariricode/queue depend
+on it; it depends on none of them (ADR-003) and only on interfaces and the
+exception bases (ADR-001).
 
-## 2. Modules
+## 2. Types
 
-| Module      | Files | Purpose                                   |
-|-------------|-------|-------------------------------------------|
-| Contract    | 8     | Interfaces: retry, pool, runtime, metrics |
-| Retry       | 7     | Backoff strategies + executor             |
-| Pool        | 4     | Generic resource pool + health checking   |
-| Promise     | 3     | Timeout, fallback, retry wrappers         |
-| EventLoop   | 2     | Runtime detection + native fallback       |
-| Timeout     | 2     | Configurable timeout executor             |
-| Monitor     | 4     | Latency (P50/P95/P99), throughput, metrics|
-| Process     | 3     | Signal handling, worker loop, shutdown    |
-| Integration | 1     | ARFA bridge facade                        |
-| Exception   | 6     | Typed exception hierarchy                 |
+42 types in `src/`:
 
-**Total:** 40 source files
+| Namespace | Types |
+|---|---|
+| `Contract` | `AsyncRuntime`, `BackoffStrategy`, `HealthChecker`, `MetricsCollector`, `MetricsSnapshot`, `Pool`, `PoolableResource`, `RetryStrategy` |
+| `Retry` | `BackoffRetryPolicy`, `ExponentialBackoff`, `FixedBackoff`, `JitterMode`, `JitteredBackoff`, `LinearBackoff`, `RetryConfiguration`, `RetryExecutor` |
+| `Pool` | `DefaultHealthChecker`, `GenericPool`, `PoolConfiguration`, `PoolStatistics` |
+| `Timeout` | `TimeoutConfiguration`, `TimeoutExecutor` |
+| `Promise` | `PromiseFallback`, `PromiseRetry`, `PromiseTimeout` |
+| `Monitor` | `InMemoryMetricsCollector`, `InMemoryMetricsSnapshot`, `LatencyTracker`, `ThroughputCalculator` |
+| `EventLoop` | `NativeRuntime`, `RuntimeRegistry` |
+| `Process` | `GracefulShutdown`, `SignalHandler`, `WorkerRunner` |
+| `Integration` | `ArfaBridge` |
+| `Clock` | `SystemClock` |
+| `Exception` | `AsyncCode`, `InvalidConfigurationException`, `PoolExhaustedException`, `ProcessSignalException`, `RetryFailedException`, `TimeoutException` |
 
-## 3. ARFA 1.3 Principle Mapping
+## 3. Retries
 
-| Principle | Implementation                                    |
-|-----------|---------------------------------------------------|
-| P1        | Immutable configs (readonly), immutable snapshots  |
-| P2        | Composable retry → timeout → fallback chains       |
-| P3        | Adaptive: JitteredBackoff, pool health checks      |
-| P4        | RuntimeRegistry abstracts Swoole/Revolt/Native     |
-| P5        | InMemoryMetricsCollector on every operation         |
+- `RetryExecutor::run(callable, RetryPolicy)` calls the operation; after a
+  failure it asks `shouldRetry($error, $attempt)`, where `$attempt` counts
+  the calls made, and waits `delayMilliseconds()` (a negative value counts
+  as 0) with `usleep()`.
+- When the policy stops: a failure it would not retry on a fresh budget
+  (`shouldRetry($error, 1)` false) is rethrown unchanged; otherwise
+  `RetryFailedException::allAttemptsFailed()` (1000) carries `$attempts` and
+  the last failure as previous (ADR-004).
+- `BackoffRetryPolicy`: `$attempt < maxAttempts` and the configuration's
+  predicate; delay from the `BackoffStrategy`, raised to
+  `CallNotPermittedException::$retryAfterSeconds × 1000` when given.
+- `RetryConfiguration::isTransient()`, the default predicate: contract
+  failures only in the Runtime family; outside the contract, not `\Error`
+  and not `\LogicException`.
+- `RetryExecutor::execute()` and `PromiseRetry::execute()` run the loop with
+  a `BackoffRetryPolicy`; `PromiseRetry` can limit each attempt
+  (`PromiseTimeout`).
+- `PromiseFallback::withFallbacks()` tries the primary and each fallback in
+  order; when all fail, `RetryFailedException::allFallbacksFailed()` (1001).
 
-## 4. Error Code Ranges
+## 4. Backoff
 
-| Range       | Module   |
-|-------------|----------|
-| 1000–1099   | Retry    |
-| 1100–1199   | Pool     |
-| 1200–1299   | Timeout  |
-| 1300–1399   | Runtime  |
-| 1400–1499   | Process  |
+| Strategy | `calculateDelay($attempt)`, with `n = max(1, $attempt)` |
+|---|---|
+| `FixedBackoff` | `delayMs` |
+| `LinearBackoff` | `min(maxDelay, base × n)`, computed without overflow |
+| `ExponentialBackoff` | `d = min(maxDelay, base × multiplier^(n−1))`; `d − random(0, d × jitterFactor)` |
+| `JitteredBackoff`, Full | `random(0, cap)`, `cap = min(maxDelay, base × 2^(n−1))` |
+| `JitteredBackoff`, Equal | `cap/2 + random(0, cap − cap/2)` |
+| `JitteredBackoff`, Decorrelated | `min(maxDelay, random(base, max(base, previous × 3)))`, previous = base at n = 1 |
 
-## 5. Complexity
+Jittered delays are then held in `[1, maxDelay]`. Constructors refuse a
+negative base, a cap below the base, a multiplier that is not a finite
+number ≥ 1 and a jitter factor outside [0, 1] (1450).
 
-| Operation               | Time       | Space   |
-|-------------------------|------------|---------|
-| RetryExecutor.execute   | O(n)       | O(1)    |
-| GenericPool.acquire     | O(k)       | O(n)    |
-| LatencyTracker.p95      | O(N log N) | O(N)    |
-| ThroughputCalculator    | O(n)       | O(n)    |
+## 5. Time limits
 
-Where n = attempts, k = unhealthy resources skipped, N = reservoir size.
+`TimeoutExecutor::execute($operation, ?$seconds)` (ADR-009):
 
-## 6. Ecosystem Consumers
+1. The limit (per call, else the configuration's) must be finite and above
+   0 (1450).
+2. With `pcntl_alarm` and `pcntl_async_signals`, outside a fiber: the
+   previous SIGALRM handler, async setting and pending alarm are saved; a
+   handler that throws `TimeoutException::exceeded()` (1200) is installed;
+   `alarm(min(ceil(limit), 2^31 − 1))`. Cleanup ignores SIGALRM, cancels the
+   alarm, restores the handler and the async setting, and re-arms an
+   enclosing alarm with the seconds it has left (at least 1).
+3. Otherwise the operation runs uninterrupted.
+4. Either way, if `hrtime()` shows the call took longer than the limit,
+   `TimeoutException::completedLate()` (1201), `$operationCompleted = true`.
 
-| Consumer           | Uses                          |
-|--------------------|-------------------------------|
-| KaririCode\Async   | PromiseRetry, PromiseTimeout  |
-| KaririCode\Queue   | RetryExecutor, GenericPool    |
-| KaririCode\EventLoop | RuntimeRegistry, TimerManager|
-| KaririCode\SSE     | RetryExecutor, GenericPool    |
-| KaririCode\gRPC    | RetryExecutor, GenericPool    |
-| KaririCode\WebSocket | GenericPool, HealthChecker  |
-| KaririCode\Observability | InMemoryMetricsCollector |
+`PromiseTimeout::withTimeout()` builds a `TimeoutExecutor` for one call.
+
+## 6. Pools
+
+`GenericPool` (ADR-010):
+
+- `acquire()`: dequeue idle resources oldest first; close one idle longer
+  than `maxIdleTimeSec` on the PSR-20 clock (0: no limit) or, when
+  `healthCheckOnAcquire`, failing the `HealthChecker`; lend the first usable
+  one. Otherwise create one while `size < maxSize`; otherwise
+  `PoolExhaustedException` (1100). It never waits.
+- `release()`: only for a resource on loan (tracked by `spl_object_id()`);
+  `reset()`, then idle with the current time; closed instead when `reset()`
+  throws.
+- `destroy()`: only for a resource on loan; closes it.
+- `close()`: closes every resource. Close failures are ignored.
+- `PoolStatistics` counts every event; `successRate = 1 − exhaustion /
+  acquisitions`.
+
+## 7. Metrics
+
+- `InMemoryMetricsCollector`: counters (summed), gauges (last value), one
+  `LatencyTracker` per operation; `snapshot()` copies them with the p95 of
+  each tracker and the clock's time.
+- `LatencyTracker`: a ring buffer of the last `reservoirSize` durations
+  (≥ 1); `percentile($p)` is the nearest rank, `ceil(p/100 × N)`, clamped to
+  `[1, N]`.
+- `ThroughputCalculator`: a queue of stamps from the clock; stamps older
+  than the window are dropped from the front; `opsPerSecond = count /
+  windowSeconds`.
+
+## 8. Runtimes and workers
+
+- `RuntimeRegistry(...$candidates)` returns the first available candidate,
+  or `NativeRuntime`, and keeps the answer per instance.
+- `NativeRuntime`: `sleep()` with `usleep()`, nothing for 0 or less;
+  `delay()` waits, then runs the callback unless a signal handler cancelled
+  it during the wait.
+- `SignalHandler::on()`: refuses SIGKILL and SIGSTOP and numbers out of the
+  platform's range (1400) before PHP would end the process; installs one
+  dispatcher per signal and turns on asynchronous signals.
+- `GracefulShutdown`: SIGTERM and SIGINT raise a flag;
+  `isShutdownRequested()` dispatches pending signals first.
+- `WorkerRunner::run($tick)`: tick, record throughput, stop on `false`, the
+  iteration limit or a shutdown, otherwise sleep through the runtime.
+
+## 9. Composition
+
+`ArfaBridge::execute($name, $operation, ?$maxAttempts, ?$timeoutSec)` runs
+the retry loop with its `BackoffRetryPolicy` (or one with the given
+budget), each attempt under the per-call limit, else the configured
+`TimeoutConfiguration`, else none; it counts `<name>.success` or
+`<name>.failure` and records the latency of the whole call.
+
+## 10. Errors
+
+See ADR-007: `AsyncCode`, block 1000–1499, prefix AP; five final classes in
+the Runtime and Configuration families; fixed messages, values through
+`quote()`.
+
+## 11. ARFA 1.3
+
+| Principle | Here |
+|---|---|
+| P1 Immutability | configurations, snapshots and the stateless strategies are readonly |
+| P2 Composition | retry, time limit and fallback compose around any callable |
+| P3 Adaptive context | the runtime is detected or injected; time limits degrade from interruption to a late report |
+| P4 Protocol agnosticism | no transport or runtime type in the contracts |
+| P5 Observability | typed failures with codes; counters, gauges and latency percentiles |
