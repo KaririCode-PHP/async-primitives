@@ -1,13 +1,38 @@
 # KaririCode Async Primitives
 
-The building blocks the KaririCode async stack shares, for PHP 8.4: retries
-with backoff (and kariricode/contract's `RetryPolicy`), resource pools, time
-limits, in-process metrics, runtime detection and graceful shutdown on
-signals. There is no event loop here — everything works in plain PHP, in
-PHP-FPM or a CLI worker — and [kariricode/eventloop](https://github.com/KaririCode-PHP/eventloop),
-kariricode/async and kariricode/queue build on it.
-
 [![CI](https://github.com/KaririCode-PHP/async-primitives/actions/workflows/ci.yml/badge.svg)](https://github.com/KaririCode-PHP/async-primitives/actions/workflows/ci.yml)
+[![Packagist](https://img.shields.io/packagist/v/kariricode/async-primitives)](https://packagist.org/packages/kariricode/async-primitives)
+[![PHP](https://img.shields.io/badge/PHP-%5E8.4-777BB4)](composer.json)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
+[![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%201-blue)](SECURITY.md)
+
+Retries with backoff, resource pools, time limits, metrics and graceful worker shutdown, below the event loop.
+
+There is no event loop here: everything works in plain PHP, in PHP-FPM or a CLI
+worker, and [kariricode/eventloop](https://github.com/KaririCode-PHP/eventloop),
+[kariricode/async](https://github.com/KaririCode-PHP/async) and
+[kariricode/queue](https://github.com/KaririCode-PHP/queue) build on it. Retries
+follow kariricode/contract's `RetryPolicy`.
+
+## Contents
+
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Errors](#errors)
+- [Conformance](#conformance)
+- [Development](#development)
+- [Documentation](#documentation)
+- [Security](#security)
+- [Contributing](#contributing)
+- [Changelog](#changelog)
+- [License](#license)
+
+## Requirements
+
+Requires PHP 8.4. ext-pcntl is suggested: without it a time limit cannot
+interrupt the code it guards, and no signal is caught.
 
 ## Installation
 
@@ -15,10 +40,9 @@ kariricode/async and kariricode/queue build on it.
 composer require kariricode/async-primitives
 ```
 
-Requires PHP 8.4. ext-pcntl is suggested: without it a time limit cannot
-interrupt the code it guards, and no signal is caught.
+## Usage
 
-## Retries
+### Retries
 
 ```php
 use KaririCode\AsyncPrimitives\Retry\ExponentialBackoff;
@@ -53,7 +77,7 @@ use KaririCode\AsyncPrimitives\Retry\RetryExecutor;
 $rates = RetryExecutor::run(static fn (): array => $client->fetchRates(), BackoffRetryPolicy::default());
 ```
 
-### Backoff strategies
+#### Backoff strategies
 
 All delays are whole milliseconds, never above `maxDelayMs`; `$attempt` is
 the number of calls that already failed.
@@ -70,7 +94,7 @@ the number of calls that already failed.
 Jitter draws from an injectable `Random\Randomizer`; a seeded engine makes it
 reproducible in tests.
 
-## Time limits
+### Time limits
 
 ```php
 use KaririCode\AsyncPrimitives\Timeout\TimeoutConfiguration;
@@ -91,7 +115,7 @@ $report = $timeouts->execute(static fn (): array => $warehouse->buildReport());
 
 `PromiseTimeout::withTimeout($operation, 2.0)` does the same for one call.
 
-## Resource pools
+### Resource pools
 
 ```php
 use KaririCode\AsyncPrimitives\Pool\GenericPool;
@@ -119,7 +143,7 @@ try {
 - `$pool->statistics` counts acquisitions, releases, creations, closes, idle
   evictions, failed health checks and exhaustion.
 
-## Metrics
+### Metrics
 
 ```php
 use KaririCode\AsyncPrimitives\Monitor\InMemoryMetricsCollector;
@@ -136,7 +160,7 @@ $metrics->tracker('orders.import')?->p99(); // 12.5
 percentiles); `ThroughputCalculator` counts operations per second over a
 sliding window. Both read time from an injectable PSR-20 clock.
 
-## Workers and signals
+### Workers and signals
 
 ```php
 use KaririCode\AsyncPrimitives\Process\WorkerRunner;
@@ -155,7 +179,7 @@ ext-pcntl), on `requestShutdown()`, or after `maxIterations`.
 signal; it refuses SIGKILL and SIGSTOP with `ProcessSignalException`
 (1400).
 
-## One entry point
+### One entry point
 
 `ArfaBridge` combines the pieces for resilient I/O: retries, a limit per
 attempt and metrics per operation.
@@ -189,6 +213,19 @@ carries a code from block 1000–1499 (prefix AP) of the ecosystem registry:
 
 Messages start with `[AP_<code>]` and never repeat input.
 
+## Conformance
+
+| Standard | Declared in `composer.json` |
+|---|---|
+| KaririCode Specification | V4.3.3 |
+| ARFA | 1.3, level 1 |
+| OWASP ASVS | 5.0, level 1 |
+| Error codes | AP 1000–1499 |
+
+The ASVS 5.0 requirements, one by one, with the tests behind them:
+[SECURITY.md](SECURITY.md#asvs-50-requirement-map). The quality gates and their
+latest results: [QD-V433-COMPLIANCE](docs/quality/QD-V433-COMPLIANCE.md).
+
 ## Development
 
 ```bash
@@ -216,6 +253,22 @@ composer security   # composer audit (runtime and toolchain), secret scan
 | [Quality report](docs/quality/QD-V433-COMPLIANCE.md) | Spec V4.3.3 gates and deviations |
 | [Security policy](SECURITY.md) | reporting, threat model |
 
+## Security
+
+Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes;
+please do not open a public issue.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the setup and the code rules.
+Questions and bug reports go to
+[GitHub issues](https://github.com/KaririCode-PHP/async-primitives/issues); pull
+requests must pass `composer check`.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
+
 ## License
 
-MIT. See [LICENSE](LICENSE).
+[MIT](LICENSE) © Kariri PHP Framework
