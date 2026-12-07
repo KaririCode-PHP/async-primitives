@@ -44,9 +44,19 @@ Out of scope, by design:
 - Secrets: the package stores no credentials and keeps no sessions; a
   pooled resource's credentials are the factory's.
 
-## ASVS 5.0, level 1
+## ASVS 5.0 requirement map
 
-The relevant requirements are resource management (bounded pools and time
-limits), error handling and logging that does not leak or inject (fixed
-messages, quoted values) and secure randomness for jitter; the threat model
-above maps them.
+The target is level 1; level 2 and 3 rows are listed where the package
+already helps. ASVS verifies applications, so each row names what the
+package does and what stays with the application; the threat model above
+gives the reasoning. Requirement texts:
+[OWASP ASVS 5.0.0](https://github.com/OWASP/ASVS/tree/v5.0.0).
+
+| Requirement | Level | What the package does | Left to the application | Evidence |
+|---|---|---|---|---|
+| V2.2.1 input validation | 1 | configurations that break their bounds are refused; time limits must be finite and above 0; signal numbers outside the platform's range, SIGKILL and SIGSTOP are refused before PHP would end the process | — | `testAConfigurationThatBreaksItsBoundsIsRefused`, `testATimeoutIsPositive`, `testANumberOutsideThePlatformRangeIsRefused`, `testSigkillAndSigstopAreRefusedBeforePhpWouldEndTheProcess` |
+| V8.4.1 cross-tenant controls | 2 | a pooled resource is never lent to two borrowers: loans are tracked by identity and a second release does nothing; `release()` resets the resource at once and closes it when the reset fails, so one borrower's session state never reaches the next | implement `reset()` so it clears transactions, session variables and locks | `testASecondReleaseCannotLendOneResourceToTwoBorrowers`, `testLoansAreTrackedByIdentityNotById`, `testAReleasedResourceIsResetAtOnceNotWhenItIsLentAgain`, `testAResourceWhoseResetFailsIsClosedInsteadOfKept` |
+| V11.5.1 CSPRNG | 2 | jitter draws from an injected `Random\Randomizer`, the secure engine by default; nothing reads weak randomness | — | `testReadsNoWallClockFloatAndNoWeakRandomness`, `testReadsTimeAndRandomnessOnlyThroughInjectedServices` |
+| V15.2.2 resource-demanding functionality | 2 | `maxSize` caps the pool and `acquire()` fails at once when it is exhausted (1100); idle or unhealthy resources are closed, not lent; time limits bound an operation and a limit that could not interrupt is reported (1201), never ignored | set socket and stream timeouts for I/O blocked in C calls | `testExhaustedPoolThrowsException`, `testAResourceIdleLongerThanTheLimitIsClosedInsteadOfLent`, `testHardModeInterruptsALongOperation`, `testInsideAFiberALateResultIsReportedAsNotInterrupted` |
+| V16.4.1 log injection | 2 | messages are fixed text; names go through `quote()`, which escapes control characters (ADR-007) | — | `ExceptionCatalogueTest::quotedValuesCannotBreakTheLogLine` |
+| V16.5.2 external resource failures | 2 | retries use jittered backoff within a capped budget and honour a breaker's Retry-After; validation, configuration and programming errors are not retried and keep their type | — | `testANonRuntimeFamilyIsNeverRetried`, `testTheDefaultExecutorDoesNotRetryAConfigurationFailure`, `testRetriableFailuresThatOutlastTheBudgetEndInRetryFailed` |
