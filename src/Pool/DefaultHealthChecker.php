@@ -30,6 +30,8 @@ use KaririCode\AsyncPrimitives\Contract\PoolableResource;
  * @see https://commons.apache.org/proper/commons-pool/
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final class DefaultHealthChecker implements HealthChecker
 {

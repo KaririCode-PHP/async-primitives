@@ -32,6 +32,8 @@ use KaririCode\AsyncPrimitives\Exception\InvalidConfigurationException;
  * @see https://www.php.net/manual/en/function.pcntl-alarm.php
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final readonly class TimeoutConfiguration
 {

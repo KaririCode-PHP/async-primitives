@@ -45,6 +45,8 @@ use KaririCode\Contract\Resilience\RetryPolicy;
  *
  * @since 4.0.0
  * @implements RetryStrategy<mixed>
+ *
+ * @api
  */
 final readonly class RetryExecutor implements RetryStrategy
 {

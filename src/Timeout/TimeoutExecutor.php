@@ -54,6 +54,8 @@ use KaririCode\AsyncPrimitives\Exception\TimeoutException;
  * @see https://www.php.net/manual/en/function.pcntl-async-signals.php
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final readonly class TimeoutExecutor
 {

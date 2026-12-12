@@ -31,6 +31,8 @@ use KaririCode\Exception\ConfigurationException;
  * bounds); ADR-009 (time limits).
  *
  * @see https://github.com/KaririCode-PHP/exception/blob/main/CODE-BLOCKS.md
+ *
+ * @api
  */
 final class InvalidConfigurationException extends ConfigurationException
 {

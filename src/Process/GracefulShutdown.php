@@ -35,6 +35,8 @@ namespace KaririCode\AsyncPrimitives\Process;
  * @see https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-termination
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final class GracefulShutdown
 {

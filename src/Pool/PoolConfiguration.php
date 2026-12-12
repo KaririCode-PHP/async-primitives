@@ -33,6 +33,8 @@ use KaririCode\AsyncPrimitives\Exception\InvalidConfigurationException;
  * @see https://github.com/brettwooldridge/HikariCP
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final readonly class PoolConfiguration
 {

@@ -29,6 +29,8 @@ namespace KaririCode\AsyncPrimitives\Contract;
  * @see https://opentelemetry.io/docs/specs/otel/metrics/data-model/
  *
  * @since 4.0.0
+ *
+ * @api
  */
 interface MetricsSnapshot
 {

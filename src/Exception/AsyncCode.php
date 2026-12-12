@@ -39,6 +39,8 @@ use KaririCode\Exception\ErrorCode;
  * and CODE-BLOCKS.md; ADR-007.
  *
  * @see https://github.com/KaririCode-PHP/exception/blob/main/CODE-BLOCKS.md
+ *
+ * @api
  */
 enum AsyncCode: int implements ErrorCode
 {

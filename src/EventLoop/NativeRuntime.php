@@ -36,6 +36,8 @@ use KaririCode\AsyncPrimitives\Contract\AsyncRuntime;
  * @see https://www.php.net/manual/en/function.usleep.php
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final class NativeRuntime implements AsyncRuntime
 {

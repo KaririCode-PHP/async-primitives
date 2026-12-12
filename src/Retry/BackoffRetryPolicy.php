@@ -42,6 +42,8 @@ use KaririCode\Contract\Resilience\RetryPolicy;
  * @see https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/
  *
  * @since 4.1.0
+ *
+ * @api
  */
 final readonly class BackoffRetryPolicy implements RetryPolicy
 {

@@ -40,6 +40,8 @@ use Psr\Clock\ClockInterface;
  * @see https://prometheus.io/docs/practices/naming/
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final class InMemoryMetricsCollector implements MetricsCollector
 {

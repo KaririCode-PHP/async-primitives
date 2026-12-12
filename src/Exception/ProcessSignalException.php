@@ -30,6 +30,8 @@ use KaririCode\Exception\ConfigurationException;
  * ADR-007.
  *
  * @see https://www.php.net/manual/en/function.pcntl-signal.php
+ *
+ * @api
  */
 final class ProcessSignalException extends ConfigurationException
 {
