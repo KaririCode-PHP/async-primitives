@@ -20,6 +20,7 @@ follow kariricode/contract's `RetryPolicy`.
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Usage](#usage)
+- [Limits](#limits)
 - [Errors](#errors)
 - [Conformance](#conformance)
 - [Compatibility](#compatibility)
@@ -202,6 +203,11 @@ $rates = $bridge->execute('rates.fetch', static fn (): array => $client->fetchRa
 
 $bridge->metrics->snapshot()->counters; // ['rates.fetch.success' => 1]
 ```
+
+## Limits
+
+- Timeouts interrupt only with ext-pcntl, outside a fiber, and in whole seconds (a 0.3 s limit fires after 1 s). Without pcntl, or inside a fiber, an operation that returns late fails with `completedLate()` (1201) after its effects have happened ([ADR-009](docs/adr/ADR-009-timeouts.md)).
+- Do not retry side-effecting work blindly after a late completion: `$e->operationCompleted` tells the two cases apart.
 
 ## Errors
 
