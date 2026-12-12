@@ -6,6 +6,8 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [4.2.0] — 2026-12-12
+
 ### Changed
 
 - `RetryConfiguration::isTransient()` reads the category kariricode/exception
