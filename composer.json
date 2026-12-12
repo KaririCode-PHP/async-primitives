@@ -61,7 +61,7 @@
                 "version": "5.0",
                 "level": 1
             },
-            "spec": "4.3.3",
+            "spec": "4.6.0",
             "error-code-range": "AP 1000–1499"
         },
         "branch-alias": {
