@@ -43,6 +43,8 @@ use KaririCode\Contract\Exception\Runtime;
  * @see https://resilience4j.readme.io/docs/retry
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final readonly class RetryConfiguration
 {

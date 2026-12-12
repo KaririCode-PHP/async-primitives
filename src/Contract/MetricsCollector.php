@@ -34,6 +34,8 @@ namespace KaririCode\AsyncPrimitives\Contract;
  * @see https://prometheus.io/docs/practices/naming/
  *
  * @since 4.0.0
+ *
+ * @api
  */
 interface MetricsCollector
 {

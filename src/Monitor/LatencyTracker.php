@@ -37,6 +37,8 @@ use KaririCode\AsyncPrimitives\Exception\InvalidConfigurationException;
  * @see https://en.wikipedia.org/wiki/Percentile#The_nearest-rank_method
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final class LatencyTracker implements \Countable
 {

@@ -38,6 +38,8 @@ use KaririCode\AsyncPrimitives\Contract\AsyncRuntime;
  * @see https://www.php.net/manual/en/language.fibers.php
  *
  * @since 4.1.0
+ *
+ * @api
  */
 final class RuntimeRegistry
 {

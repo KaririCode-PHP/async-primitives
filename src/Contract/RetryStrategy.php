@@ -31,6 +31,8 @@ namespace KaririCode\AsyncPrimitives\Contract;
  * @since 4.0.0
  *
  * @template TResult
+ *
+ * @api
  */
 interface RetryStrategy
 {

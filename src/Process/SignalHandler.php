@@ -38,6 +38,8 @@ use KaririCode\AsyncPrimitives\Exception\ProcessSignalException;
  * @see https://www.php.net/manual/en/function.pcntl-signal.php
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final class SignalHandler
 {

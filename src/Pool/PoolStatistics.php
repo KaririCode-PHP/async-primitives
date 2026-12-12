@@ -31,6 +31,8 @@ namespace KaririCode\AsyncPrimitives\Pool;
  * @see https://wiki.php.net/rfc/asymmetric-visibility-v2
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final class PoolStatistics
 {

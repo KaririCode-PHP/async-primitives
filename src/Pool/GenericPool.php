@@ -55,6 +55,8 @@ use Psr\Clock\ClockInterface;
  *
  * @template TResource of PoolableResource
  * @implements Pool<TResource>
+ *
+ * @api
  */
 final class GenericPool implements Pool
 {

@@ -27,6 +27,8 @@ use KaririCode\AsyncPrimitives\Contract\MetricsSnapshot;
  * @see https://opentelemetry.io/docs/specs/otel/metrics/data-model/
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final readonly class InMemoryMetricsSnapshot implements MetricsSnapshot
 {

@@ -47,6 +47,8 @@ namespace KaririCode\AsyncPrimitives\Contract;
  * @since 4.0.0
  *
  * @template TResource of PoolableResource
+ *
+ * @api
  */
 interface Pool
 {

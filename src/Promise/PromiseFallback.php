@@ -36,6 +36,8 @@ use KaririCode\AsyncPrimitives\Exception\RetryFailedException;
  * @see https://github.com/App-vNext/Polly
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final class PromiseFallback
 {

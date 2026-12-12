@@ -35,6 +35,8 @@ use Psr\Clock\ClockInterface;
  * @see https://www.php-fig.org/psr/psr-20/
  *
  * @since 4.1.0
+ *
+ * @api
  */
 final readonly class SystemClock implements ClockInterface
 {

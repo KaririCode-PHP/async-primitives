@@ -35,6 +35,8 @@ use KaririCode\AsyncPrimitives\Timeout\TimeoutExecutor;
  * @see https://www.php.net/manual/en/function.pcntl-alarm.php
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final class PromiseTimeout
 {

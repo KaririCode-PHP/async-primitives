@@ -48,6 +48,8 @@ namespace KaririCode\AsyncPrimitives\Contract;
  * @see https://commons.apache.org/proper/commons-pool/
  *
  * @since 4.0.0
+ *
+ * @api
  */
 interface PoolableResource
 {

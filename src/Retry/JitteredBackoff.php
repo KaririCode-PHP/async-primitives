@@ -45,6 +45,8 @@ use Random\Randomizer;
  * @see https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final class JitteredBackoff implements BackoffStrategy
 {

@@ -34,6 +34,8 @@ use KaririCode\Exception\RuntimeException;
  * References: KaririCode Spec V4.3.3 §8.4; ADR-004, ADR-007.
  *
  * @see https://github.com/KaririCode-PHP/exception/blob/main/CODE-BLOCKS.md
+ *
+ * @api
  */
 final class RetryFailedException extends RuntimeException
 {

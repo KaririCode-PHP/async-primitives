@@ -39,6 +39,8 @@ use Psr\Clock\ClockInterface;
  * @see https://www.php-fig.org/psr/psr-20/
  *
  * @since 4.0.0
+ *
+ * @api
  */
 final class ThroughputCalculator
 {

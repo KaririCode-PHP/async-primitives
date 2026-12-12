@@ -33,6 +33,8 @@ use KaririCode\Exception\RuntimeException;
  * References: KaririCode Spec V4.3.3 §8.4; ADR-007; ADR-009 (Timeouts).
  *
  * @see https://github.com/KaririCode-PHP/exception/blob/main/CODE-BLOCKS.md
+ *
+ * @api
  */
 final class TimeoutException extends RuntimeException
 {

@@ -43,6 +43,8 @@ namespace KaririCode\AsyncPrimitives\Contract;
  * @see https://www.php.net/manual/en/language.fibers.php
  *
  * @since 4.0.0
+ *
+ * @api
  */
 interface AsyncRuntime
 {
