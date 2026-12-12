@@ -40,7 +40,8 @@ use KaririCode\Exception\Category;
  *     $deadlocksOnly = new RetryConfiguration(new JitteredBackoff(), isRetriable: static fn (\Throwable $e): bool => $e instanceof \PDOException && $e->getCode() === '40001');
  *
  * References: ADR-002 (readonly vs final class + private(set)); ADR-004
- * (Contract Retry Policy); KaririCode Spec V4.3.3 §8.4.
+ * (Contract Retry Policy); ADR-011 (retry by category); KaririCode Spec
+ * V4.3.3 §8.4; KaririCode Specification ADR-001.
  *
  * @see https://resilience4j.readme.io/docs/retry
  *

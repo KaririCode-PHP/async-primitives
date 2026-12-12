@@ -38,8 +38,8 @@ use KaririCode\Contract\Resilience\RetryPolicy;
  *     $retry = new RetryExecutor(new ExponentialBackoff(baseDelayMs: 100, maxDelayMs: 2_000));
  *     $rates = $retry->execute(static fn (): array => $client->fetchRates(), maxAttempts: 4); // RetryFailedException after 4 failures
  *
- * References: ADR-004 (Contract Retry Policy); kariricode/contract
- * Resilience\RetryPolicy.
+ * References: ADR-004 (Contract Retry Policy); ADR-011 (retry by
+ * category); kariricode/contract Resilience\RetryPolicy.
  *
  * @see https://resilience4j.readme.io/docs/retry
  *
