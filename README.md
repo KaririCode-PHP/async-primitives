@@ -56,10 +56,13 @@ $retry = new RetryExecutor(new ExponentialBackoff(baseDelayMs: 100, maxDelayMs: 
 $rates = $retry->execute(static fn (): array => $client->fetchRates(), maxAttempts: 4);
 ```
 
-Which failures are retried: a kariricode/contract `Runtime` failure, and any
+Which failures are retried, by the category kariricode/exception gives them
+(KaririCode Specification ADR-001, decision 4; ADR-011): `Runtime` and its
+subfamilies `Conflict`, `ResourceExhausted` and `DeadlineExceeded`, and any
 exception from outside the contract (`PDOException`, a client library's
 `RuntimeException`). Never retried: the other contract families
-(Validation, Configuration …), engine errors such as `TypeError`, and
+(Validation, NotFound, Unauthenticated, PermissionDenied, Configuration …),
+a PSR-11 container exception, engine errors such as `TypeError`, and
 `LogicException`. Pass `isRetriable:` to decide yourself.
 
 What the caller receives: a failure that is not retried propagates as it
@@ -68,9 +71,10 @@ outlasts the attempts ends in `RetryFailedException` (1000), with the last
 failure as `getPrevious()`. The waits block the process (`usleep()`).
 
 `BackoffRetryPolicy` implements `KaririCode\Contract\Resilience\RetryPolicy`,
-and `RetryExecutor::run()` drives any implementation of that port. A circuit
-breaker's `CallNotPermittedException::$retryAfterSeconds` stretches the
-wait.
+and `RetryExecutor::run()` drives any implementation of that port. A
+failure's own delay stretches the wait: a rate limit's
+`ResourceExhausted::$retryAfterSeconds` or a circuit breaker's
+`CallNotPermittedException::$retryAfterSeconds` (ADR-011).
 
 ```php
 // illustrative — $client is your HTTP client
@@ -269,6 +273,7 @@ composer security   # composer audit (runtime and toolchain), secret scan
 | [ADR-008](docs/adr/ADR-008-toolchain-through-kcode.md) | quality gates |
 | [ADR-009](docs/adr/ADR-009-timeouts.md) | time limits |
 | [ADR-010](docs/adr/ADR-010-pool-lending-rules.md) | pool lending rules |
+| [ADR-011](docs/adr/ADR-011-retry-by-category.md) | retry by category |
 | [Quality report](docs/quality/QD-V433-COMPLIANCE.md) | Spec V4.3.3 gates and deviations |
 | [Security policy](SECURITY.md) | reporting, threat model |
 

@@ -42,11 +42,14 @@ exception bases (ADR-001).
   `RetryFailedException::allAttemptsFailed()` (1000) carries `$attempts` and
   the last failure as previous (ADR-004).
 - `BackoffRetryPolicy`: `$attempt < maxAttempts` and the configuration's
-  predicate; delay from the `BackoffStrategy`, raised to
-  `CallNotPermittedException::$retryAfterSeconds × 1000` when given.
-- `RetryConfiguration::isTransient()`, the default predicate: contract
-  failures only in the Runtime family; outside the contract, not `\Error`
-  and not `\LogicException`.
+  predicate; delay from the `BackoffStrategy`, raised to the failure's own
+  delay × 1000 when it has one (`Failure::of()->retryAfterSeconds`: a
+  `ResourceExhausted` failure or a `CallNotPermittedException`; ADR-011).
+- `RetryConfiguration::isTransient()`, the default predicate, by
+  kariricode/exception's `Category` (ADR-011): Runtime, Conflict,
+  ResourceExhausted and DeadlineExceeded are retried; the other families,
+  PSR-11 container exceptions included, are not; outside the contract, not
+  `\Error` and not `\LogicException`.
 - `RetryExecutor::execute()` and `PromiseRetry::execute()` run the loop with
   a `BackoffRetryPolicy`; `PromiseRetry` can limit each attempt
   (`PromiseTimeout`).
