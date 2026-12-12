@@ -45,6 +45,7 @@ composer require kariricode/async-primitives
 ### Retries
 
 ```php
+// illustrative — $client is your HTTP client
 use KaririCode\AsyncPrimitives\Retry\ExponentialBackoff;
 use KaririCode\AsyncPrimitives\Retry\RetryExecutor;
 
@@ -70,6 +71,7 @@ breaker's `CallNotPermittedException::$retryAfterSeconds` stretches the
 wait.
 
 ```php
+// illustrative — $client is your HTTP client
 use KaririCode\AsyncPrimitives\Retry\BackoffRetryPolicy;
 use KaririCode\AsyncPrimitives\Retry\RetryExecutor;
 
@@ -97,6 +99,7 @@ reproducible in tests.
 ### Time limits
 
 ```php
+// illustrative — $warehouse is your service
 use KaririCode\AsyncPrimitives\Timeout\TimeoutConfiguration;
 use KaririCode\AsyncPrimitives\Timeout\TimeoutExecutor;
 
@@ -118,6 +121,7 @@ $report = $timeouts->execute(static fn (): array => $warehouse->buildReport());
 ### Resource pools
 
 ```php
+// illustrative — Connection and $dsn are your application's
 use KaririCode\AsyncPrimitives\Pool\GenericPool;
 use KaririCode\AsyncPrimitives\Pool\PoolConfiguration;
 
@@ -163,6 +167,7 @@ sliding window. Both read time from an injectable PSR-20 clock.
 ### Workers and signals
 
 ```php
+// illustrative — $queue is your work queue
 use KaririCode\AsyncPrimitives\Process\WorkerRunner;
 
 $runner = new WorkerRunner(sleepMs: 100);
@@ -185,6 +190,7 @@ signal; it refuses SIGKILL and SIGSTOP with `ProcessSignalException`
 attempt and metrics per operation.
 
 ```php
+// illustrative — $client is your HTTP client
 use KaririCode\AsyncPrimitives\Integration\ArfaBridge;
 use KaririCode\AsyncPrimitives\Retry\ExponentialBackoff;
 use KaririCode\AsyncPrimitives\Retry\RetryConfiguration;
