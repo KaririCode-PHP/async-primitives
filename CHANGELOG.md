@@ -6,6 +6,8 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [4.3.0] — 2026-12-12
+
 ### Fixed
 
 - `TimeoutException` implements `DeadlineExceeded` of kariricode/contract
