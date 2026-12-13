@@ -145,7 +145,8 @@ budget), each attempt under the per-call limit, else the configured
 
 See ADR-007: `AsyncCode`, block 1000–1499, prefix AP; five final classes in
 the Runtime and Configuration families; fixed messages, values through
-`quote()`.
+`quote()`. `TimeoutException` also implements `DeadlineExceeded`, the
+subfamily of Runtime for a time limit (ADR-012).
 
 ## 11. ARFA 1.3
 

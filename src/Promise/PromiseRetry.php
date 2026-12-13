@@ -14,9 +14,9 @@ use KaririCode\AsyncPrimitives\Retry\RetryExecutor;
  * retry loop of RetryExecutor around PromiseTimeout.
  *
  * Preconditions: the time limit applies to each attempt, not to the whole
- * sequence; a TimeoutException is a Runtime failure, so the default
- * classification retries it — pass a predicate when the operation must not
- * run twice.
+ * sequence; a TimeoutException is a DeadlineExceeded failure, which the
+ * default classification retries (ADR-011, ADR-012) — pass a predicate when
+ * the operation must not run twice.
  *
  * Thread-safety: stateless; see RetryConfiguration for the backoff.
  *
@@ -36,7 +36,7 @@ use KaririCode\AsyncPrimitives\Retry\RetryExecutor;
  *     );
  *
  * References: ADR-004 (Contract Retry Policy); ADR-009 (Timeouts); ADR-003
- * (callables, not promise types).
+ * (callables, not promise types); ADR-011, ADR-012.
  *
  * @see https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/
  *

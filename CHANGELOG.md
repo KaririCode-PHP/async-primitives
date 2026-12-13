@@ -6,6 +6,17 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [4.3.0] — 2026-12-12
+
+### Fixed
+
+- `TimeoutException` implements `DeadlineExceeded` of kariricode/contract
+  2.14, the category KaririCode Specification ADR-001 gives a timeout:
+  an edge answers 504 or DEADLINE_EXCEEDED instead of the 503 and
+  UNAVAILABLE of a plain Runtime failure. It keeps its Runtime base, so
+  every catch of `Runtime` or of that base still catches it, and retries
+  do not change (ADR-012). Codes, messages and properties do not change.
+
 ## [4.2.0] — 2026-12-12
 
 ### Changed
