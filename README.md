@@ -223,8 +223,8 @@ carries a code from block 1000–1499 (prefix AP) of the ecosystem registry:
 | 1000 | `RetryFailedException` (Runtime) | retriable failures used up the attempts |
 | 1001 | `RetryFailedException` (Runtime) | every operation of a fallback chain failed |
 | 1100 | `PoolExhaustedException` (Runtime) | the pool is at `maxSize` |
-| 1200 | `TimeoutException` (Runtime) | interrupted at the limit |
-| 1201 | `TimeoutException` (Runtime) | finished past the limit, not interrupted |
+| 1200 | `TimeoutException` (DeadlineExceeded, under Runtime) | interrupted at the limit |
+| 1201 | `TimeoutException` (DeadlineExceeded, under Runtime) | finished past the limit, not interrupted |
 | 1400 | `ProcessSignalException` (Configuration) | a signal handler could not be installed |
 | 1450 | `InvalidConfigurationException` (Configuration) | a configuration value breaks its rule |
 
@@ -274,6 +274,7 @@ composer security   # composer audit (runtime and toolchain), secret scan
 | [ADR-009](docs/adr/ADR-009-timeouts.md) | time limits |
 | [ADR-010](docs/adr/ADR-010-pool-lending-rules.md) | pool lending rules |
 | [ADR-011](docs/adr/ADR-011-retry-by-category.md) | retry by category |
+| [ADR-012](docs/adr/ADR-012-a-time-limit-is-a-deadline.md) | a time limit is a DeadlineExceeded |
 | [Quality report](docs/quality/QD-V433-COMPLIANCE.md) | Spec V4.3.3 gates and deviations |
 | [Security policy](SECURITY.md) | reporting, threat model |
 

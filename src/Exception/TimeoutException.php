@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\AsyncPrimitives\Exception;
 
+use KaririCode\Contract\Exception\DeadlineExceeded;
 use KaririCode\Exception\RuntimeException;
 
 /**
@@ -13,7 +14,9 @@ use KaririCode\Exception\RuntimeException;
  * effects happened). The context names the operation for the log.
  *
  * ARFA 1.3: P5 (a deadline as a typed failure). Spec V4.3.3: final, a
- * kariricode/contract Runtime failure, built by named constructors.
+ * kariricode/contract DeadlineExceeded failure, the subfamily of Runtime
+ * for a time limit (ADR-012), built by named constructors. It keeps the
+ * Runtime base, so a catch of Runtime or of that base still catches it.
  *
  * Preconditions: the context is the application's description of the
  * operation, never client input.
@@ -30,13 +33,14 @@ use KaririCode\Exception\RuntimeException;
  *         $e->operationCompleted;   // true: the report was built, too late
  *     }
  *
- * References: KaririCode Spec V4.3.3 §8.4; ADR-007; ADR-009 (Timeouts).
+ * References: KaririCode Spec V4.3.3 §8.4; ADR-007; ADR-009 (Timeouts);
+ * ADR-012; KaririCode Specification ADR-001.
  *
  * @see https://github.com/KaririCode-PHP/exception/blob/main/CODE-BLOCKS.md
  *
  * @api
  */
-final class TimeoutException extends RuntimeException
+final class TimeoutException extends RuntimeException implements DeadlineExceeded
 {
     private function __construct(AsyncCode $code, string $message, public readonly float $limitSeconds, public readonly bool $operationCompleted)
     {
