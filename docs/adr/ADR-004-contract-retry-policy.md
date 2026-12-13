@@ -39,6 +39,8 @@ around the policy:
   contract failure is retried only in the Runtime family (which includes
   `CallNotPermittedException`); outside the contract, an engine `\Error`
   and a `\LogicException` are not retried, any other exception is.
+  (Amended in 4.2.0 by ADR-011: the rule reads kariricode/exception's
+  `Category`, and the delay honours a `ResourceExhausted` failure's own.)
 - `RetryExecutor::run(callable, RetryPolicy)` is the loop for any
   implementation of the port, and `execute()` builds a `BackoffRetryPolicy`
   and delegates to it. When the policy stops, the loop asks it once more

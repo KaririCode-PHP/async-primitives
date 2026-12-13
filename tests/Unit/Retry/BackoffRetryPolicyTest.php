@@ -10,6 +10,7 @@ use KaririCode\AsyncPrimitives\Retry\FixedBackoff;
 use KaririCode\AsyncPrimitives\Retry\RetryConfiguration;
 use KaririCode\AsyncPrimitives\Retry\RetryExecutor;
 use KaririCode\Contract\Exception\Configuration;
+use KaririCode\Contract\Exception\ResourceExhausted;
 use KaririCode\Contract\Resilience\CallNotPermittedException;
 use KaririCode\Contract\Resilience\RetryPolicy;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -63,6 +64,32 @@ final class BackoffRetryPolicyTest extends TestCase
 
         self::assertTrue($policy->shouldRetry($rejection, 1), 'a breaker rejection is a Runtime failure');
         self::assertSame(2_000, $policy->delayMilliseconds($rejection, 1));
+    }
+
+    /** ADR-011: a rate limit says when to come back, like a breaker. */
+    public function testARateLimitedFailureStretchesTheDelayToItsOwn(): void
+    {
+        $policy = new BackoffRetryPolicy(new RetryConfiguration(new FixedBackoff(250)));
+        $limited = new class ('quota') extends \RuntimeException implements ResourceExhausted {
+            public ?int $retryAfterSeconds = 3;
+        };
+        $unknown = new class ('quota') extends \RuntimeException implements ResourceExhausted {
+            public ?int $retryAfterSeconds = null;
+        };
+
+        self::assertTrue($policy->shouldRetry($limited, 1));
+        self::assertSame(3_000, $policy->delayMilliseconds($limited, 1));
+        self::assertSame(250, $policy->delayMilliseconds($unknown, 1), 'no delay of its own: the backoff alone');
+    }
+
+    public function testADelayShorterThanTheBackoffDoesNotShortenIt(): void
+    {
+        $policy = new BackoffRetryPolicy(new RetryConfiguration(new FixedBackoff(5_000)));
+        $limited = new class ('quota') extends \RuntimeException implements ResourceExhausted {
+            public ?int $retryAfterSeconds = 1;
+        };
+
+        self::assertSame(5_000, $policy->delayMilliseconds($limited, 1));
     }
 
     public function testTheExecutorRunsAnyContractPolicy(): void

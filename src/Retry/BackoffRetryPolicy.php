@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\AsyncPrimitives\Retry;
 
-use KaririCode\Contract\Resilience\CallNotPermittedException;
 use KaririCode\Contract\Resilience\RetryPolicy;
+use KaririCode\Exception\Failure;
 
 /**
  * The contract's retry policy built from this package's retry settings: an
@@ -14,8 +14,10 @@ use KaririCode\Contract\Resilience\RetryPolicy;
  *
  * shouldRetry(): fewer than maxAttempts calls were made and the error is
  * retriable — by default RetryConfiguration::isTransient(). delayMilliseconds():
- * the backoff's delay for that attempt, stretched to a rejection's
- * retryAfterSeconds when a circuit breaker says when to come back.
+ * the backoff's delay for that attempt, stretched to the failure's own
+ * delay when it has one: a ResourceExhausted failure's retryAfterSeconds
+ * (a rate limit) or a circuit breaker's rejection, as kariricode/exception's
+ * Failure reads them.
  *
  * Preconditions: $attempt counts the calls already made, all failed, as the
  * contract defines it; delayMilliseconds() is asked after shouldRetry()
@@ -35,9 +37,10 @@ use KaririCode\Contract\Resilience\RetryPolicy;
  *
  *     $rates = RetryExecutor::run(static fn (): array => $client->fetchRates(), BackoffRetryPolicy::default());
  *
- * References: ADR-004 (Contract Retry Policy); kariricode/contract
- * Resilience\RetryPolicy and CallNotPermittedException; RFC 9110 §10.2.3
- * (Retry-After).
+ * References: ADR-004 (Contract Retry Policy), ADR-011 (retry by
+ * category); kariricode/contract Resilience\RetryPolicy,
+ * CallNotPermittedException and Exception\ResourceExhausted; RFC 9110
+ * §10.2.3 (Retry-After); KaririCode Specification ADR-001.
  *
  * @see https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/
  *
@@ -67,9 +70,10 @@ final readonly class BackoffRetryPolicy implements RetryPolicy
     public function delayMilliseconds(\Throwable $error, int $attempt): int
     {
         $delay = $this->configuration->backoff->calculateDelay($attempt);
+        $retryAfterSeconds = Failure::of($error)->retryAfterSeconds;
 
-        if ($error instanceof CallNotPermittedException && $error->retryAfterSeconds !== null) {
-            $delay = max($delay, $error->retryAfterSeconds * 1_000);
+        if ($retryAfterSeconds !== null) {
+            $delay = max($delay, $retryAfterSeconds * 1_000);
         }
 
         return max(0, $delay);

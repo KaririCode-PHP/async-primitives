@@ -6,6 +6,20 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [4.2.0] — 2026-12-12
+
+### Changed
+
+- `RetryConfiguration::isTransient()` reads the category kariricode/exception
+  gives a failure (KaririCode Specification ADR-001, decision 4; ADR-011):
+  Runtime, Conflict, ResourceExhausted and DeadlineExceeded are retried; the
+  other families are not. A PSR-11 container exception without a contract
+  family is no longer retried; every other answer is unchanged.
+- `BackoffRetryPolicy::delayMilliseconds()` waits at least a
+  `ResourceExhausted` failure's `retryAfterSeconds`, as it already did for a
+  breaker's `CallNotPermittedException`.
+- Requires kariricode/exception `^2.1` and kariricode/contract `^2.14.1`.
+
 ## [4.1.0] — 2026-11-27
 
 First published release. The code is the reviewed 4.1.0 (2026-09-30),
