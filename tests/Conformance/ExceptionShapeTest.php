@@ -21,8 +21,9 @@ use Throwable;
  * The shape of a failure class and the names of Specification 4.8.1 (§8.4,
  * §18, §29.2), over every type of src/: an exception is a final class built
  * only by its named constructors, with a private constructor and one code;
- * no named constructor takes its text; no method outside an exception
- * returns one; no name contradicts its declaration. What the package cannot
+ * no named constructor takes its text, and each one reports the line that
+ * called it; no method outside an exception returns one; no name
+ * contradicts its declaration. What the package cannot
  * change before its next major release is listed in the constants below,
  * with the decision record that schedules it. The lists are exact: a new
  * deviation fails, and so does a listed one that no longer exists.
@@ -33,7 +34,11 @@ final class ExceptionShapeTest extends TestCase
     private const string SOURCE = __DIR__ . '/../../src';
 
     /** Exceptions whose public constructor stays, deprecated, until the next major release. */
-    private const array PUBLIC_CONSTRUCTORS = [];
+    private const array PUBLIC_CONSTRUCTORS = [
+        // ADR-014: inherited from their kariricode/exception base in 5.0; private in 6.0.0.
+        \KaririCode\AsyncPrimitives\Exception\InvalidConfigurationException::class,
+        \KaririCode\AsyncPrimitives\Exception\ProcessSignalException::class,
+    ];
 
     /** Exceptions that carry several codes until the next major release gives each its own class: class => codes. */
     private const array SEVERAL_CODES = [
@@ -146,6 +151,37 @@ final class ExceptionShapeTest extends TestCase
     }
 
     #[Test]
+    public function eachNamedConstructorReportsTheLineThatCallsIt(): void
+    {
+        $elsewhere = [];
+
+        foreach (self::exceptions() as $type) {
+            if (!self::reportsTheCaller($type)) {
+                continue; // a base that records the line of `new`, as PHP does
+            }
+
+            foreach (self::namedConstructors($type) as $method) {
+                $arguments = self::arguments($method);
+
+                if ($arguments === null) {
+                    continue;
+                }
+
+                $class = $type->getName();
+                $name = $method->getName();
+                [$built, $line] = [$class::$name(...$arguments), __LINE__];
+                self::assertInstanceOf(Throwable::class, $built);
+
+                if ($built->getFile() !== __FILE__ || $built->getLine() !== $line) {
+                    $elsewhere[] = $class . '::' . $name;
+                }
+            }
+        }
+
+        self::assertSame([], $elsewhere, 'a named constructor runs `new self` itself, so kariricode/exception reports the throw site (§8.4, E-074)');
+    }
+
+    #[Test]
     public function noMethodOutsideAnExceptionReturnsOne(): void
     {
         $found = [];
@@ -225,6 +261,26 @@ final class ExceptionShapeTest extends TestCase
     /** The exception a named constructor builds from sample arguments, or null when a parameter has no sample. */
     private static function build(ReflectionMethod $method): ?Throwable
     {
+        $arguments = self::arguments($method);
+
+        if ($arguments === null) {
+            return null;
+        }
+
+        $built = $method->invokeArgs(null, $arguments);
+        self::assertInstanceOf(Throwable::class, $built);
+
+        return $built;
+    }
+
+    /**
+     * Sample arguments for a named constructor, or null when a parameter has
+     * no sample.
+     *
+     * @return list<mixed>|null
+     */
+    private static function arguments(ReflectionMethod $method): ?array
+    {
         $arguments = [];
 
         foreach ($method->getParameters() as $parameter) {
@@ -237,10 +293,26 @@ final class ExceptionShapeTest extends TestCase
             $arguments[] = $sample();
         }
 
-        $built = $method->invokeArgs(null, $arguments);
-        self::assertInstanceOf(Throwable::class, $built);
+        return $arguments;
+    }
 
-        return $built;
+    /**
+     * Whether the base of the exception reports the line that called its
+     * named constructor (kariricode/exception 2.0.6).
+     *
+     * @param ReflectionClass<Throwable> $type
+     */
+    private static function reportsTheCaller(ReflectionClass $type): bool
+    {
+        for ($class = $type; $class !== false; $class = $class->getParentClass()) {
+            foreach ($class->getTraits() as $trait) {
+                if ($trait->hasMethod('pointAtCaller')) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -273,7 +345,7 @@ final class ExceptionShapeTest extends TestCase
             $name === 'int' => static fn(): int => 1,
             $name === 'float' => static fn(): float => 1.0,
             $name === 'bool' => static fn(): bool => false,
-            $name === 'array' => static fn(): array => [],
+            $name === 'array' => self::listOf($parameter),
             enum_exists($name) => self::firstCase($name),
             $name === Throwable::class, $name === \Exception::class => static fn(): Throwable => new \RuntimeException('sample'),
             $name === \Error::class => static fn(): Throwable => new \Error('sample'),
@@ -282,6 +354,17 @@ final class ExceptionShapeTest extends TestCase
             (class_exists($name) || interface_exists($name)) && is_a($name, Throwable::class, allow_string: true) => self::packageFailure($name),
             default => null,
         };
+    }
+
+    /**
+     * @return Closure(): array<mixed> an empty array, or one failure when the docblock asks for a list of them
+     */
+    private static function listOf(ReflectionParameter $parameter): Closure
+    {
+        $doc = (string) $parameter->getDeclaringFunction()->getDocComment();
+        $throwables = preg_match('/@param\s+(?:non-empty-)?(?:list|array)<\\\\?Throwable>\s+\$' . $parameter->getName() . '\b/', $doc) === 1;
+
+        return $throwables ? static fn(): array => [new \RuntimeException('sample')] : static fn(): array => [];
     }
 
     /**
