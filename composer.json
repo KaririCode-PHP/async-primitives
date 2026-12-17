@@ -33,7 +33,7 @@
         "psr/clock": "^1.0"
     },
     "suggest": {
-        "ext-pcntl": "Signal handling in Process\\WorkerRunner and interruption in Timeout\\TimeoutExecutor"
+        "ext-pcntl": "Signal handling in Core\\Process\\WorkerRunner and interruption in Core\\Timeout\\TimeoutExecutor"
     },
     "autoload": {
         "psr-4": {
