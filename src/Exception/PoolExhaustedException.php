@@ -44,6 +44,6 @@ final class PoolExhaustedException extends RuntimeException
 
     public static function exhausted(int $maxSize, int $activeCount): self
     {
-        return new self(AsyncCode::PoolExhausted, sprintf('The pool is exhausted: %d of %d resources are in use.', $activeCount, $maxSize), $maxSize, $activeCount);
+        return new self(code: AsyncCode::PoolExhausted, message: sprintf('The pool is exhausted: %d of %d resources are in use.', $activeCount, $maxSize), maxSize: $maxSize, activeCount: $activeCount);
     }
 }

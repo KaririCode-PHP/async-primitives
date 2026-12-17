@@ -41,16 +41,16 @@ final class RetryFailedException extends RuntimeException
 {
     private function __construct(AsyncCode $code, string $message, public readonly int $attempts, ?\Throwable $previous)
     {
-        parent::__construct($code, $message, $previous);
+        parent::__construct(errorCode: $code, message: $message, previous: $previous);
     }
 
     public static function allAttemptsFailed(int $attempts, ?\Throwable $previous = null): self
     {
-        return new self(AsyncCode::RetryFailed, sprintf('The operation failed after %d attempt(s).', $attempts), $attempts, $previous);
+        return new self(code: AsyncCode::RetryFailed, message: sprintf('The operation failed after %d attempt(s).', $attempts), attempts: $attempts, previous: $previous);
     }
 
     public static function allFallbacksFailed(int $operations, ?\Throwable $previous = null): self
     {
-        return new self(AsyncCode::FallbacksFailed, sprintf('All %d operation(s) of the fallback chain failed.', $operations), $operations, $previous);
+        return new self(code: AsyncCode::FallbacksFailed, message: sprintf('All %d operation(s) of the fallback chain failed.', $operations), attempts: $operations, previous: $previous);
     }
 }

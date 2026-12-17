@@ -49,12 +49,12 @@ final class TimeoutException extends RuntimeException implements DeadlineExceede
 
     public static function exceeded(float $limitSeconds, string $context = ''): self
     {
-        return new self(AsyncCode::TimeoutExceeded, sprintf('%s did not finish within %ss and was interrupted.', self::subject($context), self::seconds($limitSeconds)), $limitSeconds, false);
+        return new self(code: AsyncCode::TimeoutExceeded, message: sprintf('%s did not finish within %ss and was interrupted.', self::subject($context), self::seconds($limitSeconds)), limitSeconds: $limitSeconds, operationCompleted: false);
     }
 
     public static function completedLate(float $limitSeconds, float $elapsedSeconds, string $context = ''): self
     {
-        return new self(AsyncCode::CompletedLate, sprintf('%s finished after %.3fs, over the %ss limit; it was not interrupted.', self::subject($context), $elapsedSeconds, self::seconds($limitSeconds)), $limitSeconds, true);
+        return new self(code: AsyncCode::CompletedLate, message: sprintf('%s finished after %.3fs, over the %ss limit; it was not interrupted.', self::subject($context), $elapsedSeconds, self::seconds($limitSeconds)), limitSeconds: $limitSeconds, operationCompleted: true);
     }
 
     private static function subject(string $context): string

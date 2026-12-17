@@ -20,15 +20,15 @@ exception bases (ADR-001).
 | Namespace | Types |
 |---|---|
 | `Contract` | `AsyncRuntime`, `BackoffStrategy`, `HealthChecker`, `MetricsCollector`, `MetricsSnapshot`, `Pool`, `PoolableResource`, `RetryStrategy` |
-| `Retry` | `BackoffRetryPolicy`, `ExponentialBackoff`, `FixedBackoff`, `JitterMode`, `JitteredBackoff`, `LinearBackoff`, `RetryConfiguration`, `RetryExecutor` |
-| `Pool` | `DefaultHealthChecker`, `GenericPool`, `PoolConfiguration`, `PoolStatistics` |
-| `Timeout` | `TimeoutConfiguration`, `TimeoutExecutor` |
-| `Promise` | `PromiseFallback`, `PromiseRetry`, `PromiseTimeout` |
-| `Monitor` | `InMemoryMetricsCollector`, `InMemoryMetricsSnapshot`, `LatencyTracker`, `ThroughputCalculator` |
-| `EventLoop` | `NativeRuntime`, `RuntimeRegistry` |
-| `Process` | `GracefulShutdown`, `SignalHandler`, `WorkerRunner` |
+| `Core\Retry` | `BackoffRetryPolicy`, `ExponentialBackoff`, `FixedBackoff`, `JitterMode`, `JitteredBackoff`, `LinearBackoff`, `RetryConfiguration`, `RetryExecutor` |
+| `Core\Pool` | `DefaultHealthChecker`, `GenericPool`, `PoolConfiguration`, `PoolStatistics` |
+| `Core\Timeout` | `TimeoutConfiguration`, `TimeoutExecutor` |
+| `Core\Promise` | `PromiseFallback`, `PromiseRetry`, `PromiseTimeout` |
+| `Core\Monitor` | `InMemoryMetricsCollector`, `InMemoryMetricsSnapshot`, `LatencyTracker`, `ThroughputCalculator` |
+| `Core\EventLoop` | `NativeRuntime`, `RuntimeRegistry` |
+| `Core\Process` | `GracefulShutdown`, `SignalHandler`, `WorkerRunner` |
 | `Integration` | `ArfaBridge` |
-| `Clock` | `SystemClock` |
+| `Core\Clock` | `SystemClock` |
 | `Exception` | `AsyncCode`, `InvalidConfigurationException`, `PoolExhaustedException`, `ProcessSignalException`, `RetryFailedException`, `TimeoutException` |
 
 ## 3. Retries

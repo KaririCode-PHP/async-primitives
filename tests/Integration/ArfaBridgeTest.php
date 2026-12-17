@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\AsyncPrimitives\Tests\Integration;
 
+use KaririCode\AsyncPrimitives\Core\Pool\PoolConfiguration;
+use KaririCode\AsyncPrimitives\Core\Retry\FixedBackoff;
+use KaririCode\AsyncPrimitives\Core\Retry\RetryConfiguration;
 use KaririCode\AsyncPrimitives\Integration\ArfaBridge;
-use KaririCode\AsyncPrimitives\Pool\PoolConfiguration;
-use KaririCode\AsyncPrimitives\Retry\FixedBackoff;
-use KaririCode\AsyncPrimitives\Retry\RetryConfiguration;
 use KaririCode\AsyncPrimitives\Tests\Fixture\FakeResource;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;

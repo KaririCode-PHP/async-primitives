@@ -48,8 +48,8 @@ composer require kariricode/async-primitives
 
 ```php
 // illustrative — $client is your HTTP client
-use KaririCode\AsyncPrimitives\Retry\ExponentialBackoff;
-use KaririCode\AsyncPrimitives\Retry\RetryExecutor;
+use KaririCode\AsyncPrimitives\Core\Retry\ExponentialBackoff;
+use KaririCode\AsyncPrimitives\Core\Retry\RetryExecutor;
 
 $retry = new RetryExecutor(new ExponentialBackoff(baseDelayMs: 100, maxDelayMs: 2_000));
 
@@ -78,8 +78,8 @@ failure's own delay stretches the wait: a rate limit's
 
 ```php
 // illustrative — $client is your HTTP client
-use KaririCode\AsyncPrimitives\Retry\BackoffRetryPolicy;
-use KaririCode\AsyncPrimitives\Retry\RetryExecutor;
+use KaririCode\AsyncPrimitives\Core\Retry\BackoffRetryPolicy;
+use KaririCode\AsyncPrimitives\Core\Retry\RetryExecutor;
 
 // 3 attempts, exponential backoff with full jitter
 $rates = RetryExecutor::run(static fn (): array => $client->fetchRates(), BackoffRetryPolicy::default());
@@ -106,8 +106,8 @@ reproducible in tests.
 
 ```php
 // illustrative — $warehouse is your service
-use KaririCode\AsyncPrimitives\Timeout\TimeoutConfiguration;
-use KaririCode\AsyncPrimitives\Timeout\TimeoutExecutor;
+use KaririCode\AsyncPrimitives\Core\Timeout\TimeoutConfiguration;
+use KaririCode\AsyncPrimitives\Core\Timeout\TimeoutExecutor;
 
 $timeouts = new TimeoutExecutor(new TimeoutConfiguration(defaultSeconds: 5.0, message: 'warehouse report'));
 $report = $timeouts->execute(static fn (): array => $warehouse->buildReport());
@@ -128,8 +128,8 @@ $report = $timeouts->execute(static fn (): array => $warehouse->buildReport());
 
 ```php
 // illustrative — Connection and $dsn are your application's
-use KaririCode\AsyncPrimitives\Pool\GenericPool;
-use KaririCode\AsyncPrimitives\Pool\PoolConfiguration;
+use KaririCode\AsyncPrimitives\Core\Pool\GenericPool;
+use KaririCode\AsyncPrimitives\Core\Pool\PoolConfiguration;
 
 $pool = new GenericPool(
     static fn (): Connection => Connection::open($dsn), // implements PoolableResource
@@ -156,7 +156,7 @@ try {
 ### Metrics
 
 ```php
-use KaririCode\AsyncPrimitives\Monitor\InMemoryMetricsCollector;
+use KaririCode\AsyncPrimitives\Core\Monitor\InMemoryMetricsCollector;
 
 $metrics = new InMemoryMetricsCollector();
 $metrics->increment('orders.imported');
@@ -174,7 +174,7 @@ sliding window. Both read time from an injectable PSR-20 clock.
 
 ```php
 // illustrative — $queue is your work queue
-use KaririCode\AsyncPrimitives\Process\WorkerRunner;
+use KaririCode\AsyncPrimitives\Core\Process\WorkerRunner;
 
 $runner = new WorkerRunner(sleepMs: 100);
 $runner->run(static function (int $iteration) use ($queue): bool {
@@ -197,10 +197,10 @@ attempt and metrics per operation.
 
 ```php
 // illustrative — $client is your HTTP client
+use KaririCode\AsyncPrimitives\Core\Retry\ExponentialBackoff;
+use KaririCode\AsyncPrimitives\Core\Retry\RetryConfiguration;
+use KaririCode\AsyncPrimitives\Core\Timeout\TimeoutConfiguration;
 use KaririCode\AsyncPrimitives\Integration\ArfaBridge;
-use KaririCode\AsyncPrimitives\Retry\ExponentialBackoff;
-use KaririCode\AsyncPrimitives\Retry\RetryConfiguration;
-use KaririCode\AsyncPrimitives\Timeout\TimeoutConfiguration;
 
 $bridge = new ArfaBridge(new RetryConfiguration(new ExponentialBackoff(), maxAttempts: 3), new TimeoutConfiguration(2.0));
 $rates = $bridge->execute('rates.fetch', static fn (): array => $client->fetchRates());
@@ -246,7 +246,7 @@ The ASVS 5.0 requirements, one by one, with the tests behind them:
 
 ## Compatibility
 
-The 42 public types tagged `@api` are covered: within 4.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.6 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
+The 42 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.6 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 

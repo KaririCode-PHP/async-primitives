@@ -30,7 +30,7 @@ namespace KaririCode\AsyncPrimitives\Contract;
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\EventLoop\RuntimeRegistry;
+ *     use KaririCode\AsyncPrimitives\Core\EventLoop\RuntimeRegistry;
  *
  *     $runtime = (new RuntimeRegistry())->detect();
  *     if ($runtime->supportsTimers()) {
