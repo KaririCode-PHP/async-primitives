@@ -8,8 +8,9 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [5.1.0] — 2026-12-17
 
-Conformance with KaririCode Specification 4.8.1 (ADR-013). Nothing a 5.0
-caller uses is removed.
+Conformance with KaririCode Specification 4.8.1 (ADR-013). A 5.0 caller
+keeps every named constructor and property; only `new` on two exceptions
+stops working (below).
 
 ### Added
 
@@ -31,6 +32,11 @@ caller uses is removed.
   a `TimeoutException` no longer writes the operation name or the elapsed
   time into its message. Messages are not part of the compatibility
   promise (§32.3).
+- `InvalidConfigurationException` and `ProcessSignalException` declare a
+  private constructor, as §8.4 and the migration of §33 ask (E-073):
+  `new` on them, which reached the public constructor of their
+  `kariricode/exception` base, fails; build them with their named
+  constructors.
 - The five `@psalm-suppress` name the tool limitation they work around
   (E-077); two private properties take names that do not ask a question
   (E-089).
