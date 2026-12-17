@@ -55,10 +55,10 @@ final readonly class ExponentialBackoff implements BackoffStrategy
         private Randomizer $randomizer = new Randomizer(),
     ) {
         match (true) {
-            $baseDelayMs < 0 => throw InvalidConfigurationException::invalidValue('baseDelayMs', 'must be >= 0'),
-            $maxDelayMs < $baseDelayMs => throw InvalidConfigurationException::invalidValue('maxDelayMs', 'must be >= baseDelayMs'),
-            !is_finite($multiplier) || $multiplier < 1.0 => throw InvalidConfigurationException::invalidValue('multiplier', 'must be a finite number >= 1'),
-            !($jitterFactor >= 0.0 && $jitterFactor <= 1.0) => throw InvalidConfigurationException::invalidValue('jitterFactor', 'must be between 0 and 1'),
+            $baseDelayMs < 0 => throw InvalidConfigurationException::belowMinimum('baseDelayMs', 0),
+            $maxDelayMs < $baseDelayMs => throw InvalidConfigurationException::belowOther('maxDelayMs', 'baseDelayMs'),
+            !is_finite($multiplier) || $multiplier < 1.0 => throw InvalidConfigurationException::notFiniteOrBelow('multiplier', 1.0),
+            !($jitterFactor >= 0.0 && $jitterFactor <= 1.0) => throw InvalidConfigurationException::outsideRange(field: 'jitterFactor', minimum: 0.0, maximum: 1.0),
             default => null,
         };
     }

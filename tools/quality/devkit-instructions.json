@@ -1,0 +1,22 @@
+{
+    "schema_version": "1.0",
+    "php_version": "8.4.28",
+    "lanes": {
+        "async-pool/jit": {
+            "instructions": 8348407,
+            "ratio": null
+        },
+        "async-pool/opcache": {
+            "instructions": 10995092,
+            "ratio": null
+        },
+        "async-retry/jit": {
+            "instructions": 3768423,
+            "ratio": null
+        },
+        "async-retry/opcache": {
+            "instructions": 4469096,
+            "ratio": null
+        }
+    }
+}

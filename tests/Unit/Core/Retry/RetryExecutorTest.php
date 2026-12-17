@@ -10,6 +10,7 @@ use KaririCode\AsyncPrimitives\Core\Retry\RetryConfiguration;
 use KaririCode\AsyncPrimitives\Core\Retry\RetryExecutor;
 use KaririCode\AsyncPrimitives\Exception\RetryFailedException;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(RetryExecutor::class)]
@@ -17,7 +18,8 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(RetryConfiguration::class)]
 final class RetryExecutorTest extends TestCase
 {
-    public function testSuccessfulOperationReturnsResult(): void
+    #[Test]
+    public function successfulOperationReturnsResult(): void
     {
         $executor = new RetryExecutor(new FixedBackoff(1));
 
@@ -26,7 +28,8 @@ final class RetryExecutorTest extends TestCase
         self::assertSame(42, $result);
     }
 
-    public function testRetriesOnTransientFailure(): void
+    #[Test]
+    public function retriesOnTransientFailure(): void
     {
         $executor = new RetryExecutor(new FixedBackoff(1));
         $attempts = 0;
@@ -44,7 +47,8 @@ final class RetryExecutorTest extends TestCase
         self::assertSame(3, $attempts);
     }
 
-    public function testThrowsRetryFailedAfterMaxAttempts(): void
+    #[Test]
+    public function throwsRetryFailedAfterMaxAttempts(): void
     {
         $executor = new RetryExecutor(new FixedBackoff(1));
 
@@ -56,7 +60,8 @@ final class RetryExecutorTest extends TestCase
         );
     }
 
-    public function testRetryFailedExceptionContainsAttemptCount(): void
+    #[Test]
+    public function retryFailedExceptionContainsAttemptCount(): void
     {
         $executor = new RetryExecutor(new FixedBackoff(1));
 
@@ -72,7 +77,8 @@ final class RetryExecutorTest extends TestCase
         }
     }
 
-    public function testNonRetriableExceptionStopsImmediately(): void
+    #[Test]
+    public function nonRetriableExceptionStopsImmediately(): void
     {
         $executor = new RetryExecutor(
             backoff: new FixedBackoff(1),
@@ -95,7 +101,8 @@ final class RetryExecutorTest extends TestCase
         self::assertSame(1, $attempts);
     }
 
-    public function testFromConfigurationCreatesExecutor(): void
+    #[Test]
+    public function fromConfigurationCreatesExecutor(): void
     {
         $config = new RetryConfiguration(
             backoff: new ExponentialBackoff(baseDelayMs: 1, jitterFactor: 0.0),
@@ -108,7 +115,8 @@ final class RetryExecutorTest extends TestCase
         self::assertSame('configured', $result);
     }
 
-    public function testTheDefaultClassificationRetriesForeignExceptionsButNotLogicErrors(): void
+    #[Test]
+    public function theDefaultClassificationRetriesForeignExceptionsButNotLogicErrors(): void
     {
         $config = new RetryConfiguration(
             backoff: new FixedBackoff(1),

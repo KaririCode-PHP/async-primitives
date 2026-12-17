@@ -7,13 +7,15 @@ namespace KaririCode\AsyncPrimitives\Tests\Unit\Core\Timeout;
 use KaririCode\AsyncPrimitives\Core\Timeout\TimeoutConfiguration;
 use KaririCode\AsyncPrimitives\Core\Timeout\TimeoutExecutor;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(TimeoutExecutor::class)]
 #[CoversClass(TimeoutConfiguration::class)]
 final class TimeoutExecutorTest extends TestCase
 {
-    public function testFastOperationSucceeds(): void
+    #[Test]
+    public function fastOperationSucceeds(): void
     {
         $executor = new TimeoutExecutor(
             config: new TimeoutConfiguration(defaultSeconds: 10.0),
@@ -24,7 +26,8 @@ final class TimeoutExecutorTest extends TestCase
         self::assertSame('done', $result);
     }
 
-    public function testOverrideSecondsIsRespected(): void
+    #[Test]
+    public function overrideSecondsIsRespected(): void
     {
         $executor = new TimeoutExecutor(
             config: new TimeoutConfiguration(defaultSeconds: 1.0),
@@ -36,7 +39,8 @@ final class TimeoutExecutorTest extends TestCase
         self::assertSame('ok', $result);
     }
 
-    public function testConfigurationDefaults(): void
+    #[Test]
+    public function configurationDefaults(): void
     {
         $config = new TimeoutConfiguration();
 
@@ -44,7 +48,8 @@ final class TimeoutExecutorTest extends TestCase
         self::assertSame('', $config->message);
     }
 
-    public function testConfigurationCustomValues(): void
+    #[Test]
+    public function configurationCustomValues(): void
     {
         $config = new TimeoutConfiguration(
             defaultSeconds: 5.0,
@@ -56,7 +61,8 @@ final class TimeoutExecutorTest extends TestCase
     }
 
     #[\PHPUnit\Framework\Attributes\RequiresFunction('pcntl_alarm')]
-    public function testHardModeInterruptsALongOperation(): void
+    #[Test]
+    public function hardModeInterruptsALongOperation(): void
     {
         $executor = new TimeoutExecutor(new TimeoutConfiguration(defaultSeconds: 1.0));
         $start = microtime(true);
@@ -78,7 +84,8 @@ final class TimeoutExecutorTest extends TestCase
     }
 
     #[\PHPUnit\Framework\Attributes\RequiresFunction('pcntl_alarm')]
-    public function testSignalStateIsRestored(): void
+    #[Test]
+    public function signalStateIsRestored(): void
     {
         $handlerBefore = pcntl_signal_get_handler(\SIGALRM);
         $asyncBefore = pcntl_async_signals();
@@ -91,7 +98,8 @@ final class TimeoutExecutorTest extends TestCase
     }
 
     #[\PHPUnit\Framework\Attributes\RequiresFunction('pcntl_alarm')]
-    public function testNestedExecutionKeepsTheOuterAlarm(): void
+    #[Test]
+    public function nestedExecutionKeepsTheOuterAlarm(): void
     {
         $executor = new TimeoutExecutor();
         $outerRemaining = null;
@@ -104,7 +112,8 @@ final class TimeoutExecutorTest extends TestCase
         self::assertGreaterThanOrEqual(28, $outerRemaining);
     }
 
-    public function testInsideAFiberALateResultIsReportedAsNotInterrupted(): void
+    #[Test]
+    public function insideAFiberALateResultIsReportedAsNotInterrupted(): void
     {
         $executor = new TimeoutExecutor(new TimeoutConfiguration(defaultSeconds: 0.01));
         $caught = null;

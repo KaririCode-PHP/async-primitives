@@ -106,7 +106,7 @@ final class NativeRuntime implements AsyncRuntime
         unset($this->pendingTimers[(int) $timerId]);
     }
 
-    /** @psalm-suppress PropertyNotSetInConstructor virtual: computed by its get hook, nothing is stored */
+    /** @psalm-suppress PropertyNotSetInConstructor virtual: computed by its get hook, nothing is stored; Psalm 6 reads a virtual hooked property as one the constructor must set (E-077) */
     public string $name {
         get => 'native';
     }

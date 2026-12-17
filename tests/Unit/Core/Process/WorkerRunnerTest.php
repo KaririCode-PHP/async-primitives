@@ -8,13 +8,15 @@ use KaririCode\AsyncPrimitives\Core\EventLoop\NativeRuntime;
 use KaririCode\AsyncPrimitives\Core\Process\GracefulShutdown;
 use KaririCode\AsyncPrimitives\Core\Process\WorkerRunner;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(WorkerRunner::class)]
 #[CoversClass(GracefulShutdown::class)]
 final class WorkerRunnerTest extends TestCase
 {
-    public function testRunExecutesUntilMaxIterations(): void
+    #[Test]
+    public function runExecutesUntilMaxIterations(): void
     {
         $runner = new WorkerRunner(
             sleepMs: 1,
@@ -34,7 +36,8 @@ final class WorkerRunnerTest extends TestCase
         self::assertSame(5, $runner->iterations);
     }
 
-    public function testRunStopsWhenCallbackReturnsFalse(): void
+    #[Test]
+    public function runStopsWhenCallbackReturnsFalse(): void
     {
         $runner = new WorkerRunner(
             sleepMs: 1,
@@ -48,7 +51,8 @@ final class WorkerRunnerTest extends TestCase
         self::assertSame(3, $runner->iterations);
     }
 
-    public function testRunStopsOnShutdownRequest(): void
+    #[Test]
+    public function runStopsOnShutdownRequest(): void
     {
         $shutdown = new GracefulShutdown(null);
 
@@ -70,7 +74,8 @@ final class WorkerRunnerTest extends TestCase
         self::assertSame(3, $runner->iterations);
     }
 
-    public function testRequestShutdownStopsLoop(): void
+    #[Test]
+    public function requestShutdownStopsLoop(): void
     {
         $runner = new WorkerRunner(
             sleepMs: 1,
@@ -90,7 +95,8 @@ final class WorkerRunnerTest extends TestCase
         self::assertSame(2, $runner->iterations);
     }
 
-    public function testThroughputIsRecorded(): void
+    #[Test]
+    public function throughputIsRecorded(): void
     {
         $runner = new WorkerRunner(
             sleepMs: 1,
@@ -104,14 +110,16 @@ final class WorkerRunnerTest extends TestCase
         self::assertSame(10, $runner->throughput->totalInWindow());
     }
 
-    public function testGracefulShutdownDefaultNotRequested(): void
+    #[Test]
+    public function gracefulShutdownDefaultNotRequested(): void
     {
         $shutdown = new GracefulShutdown(null);
 
         self::assertFalse($shutdown->isShutdownRequested());
     }
 
-    public function testGracefulShutdownProgrammaticRequest(): void
+    #[Test]
+    public function gracefulShutdownProgrammaticRequest(): void
     {
         $shutdown = new GracefulShutdown(null);
         $shutdown->requestShutdown();

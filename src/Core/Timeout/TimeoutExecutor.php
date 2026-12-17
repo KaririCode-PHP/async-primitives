@@ -80,7 +80,7 @@ final readonly class TimeoutExecutor
         $limit = $overrideSeconds ?? $this->config->defaultSeconds;
 
         if (!is_finite($limit) || $limit <= 0.0) {
-            throw InvalidConfigurationException::invalidValue('overrideSeconds', 'must be a finite number above 0');
+            throw InvalidConfigurationException::notPositive('overrideSeconds');
         }
 
         $started = (int) hrtime(true);
@@ -127,7 +127,7 @@ final readonly class TimeoutExecutor
             // Ignored first, so a late alarm cannot interrupt the cleanup; this also drops a pending one
             pcntl_signal(\SIGALRM, \SIG_IGN);
             pcntl_alarm(0);
-            /** @psalm-suppress MixedArgumentTypeCoercion a handler pcntl returned is one pcntl_signal() accepted before */
+            /** @psalm-suppress MixedArgumentTypeCoercion a handler pcntl returned is one pcntl_signal() accepted before; is_callable() cannot narrow it to the handler signature Psalm's stub of pcntl_signal() asks for (E-077) */
             pcntl_signal(\SIGALRM, self::restorable($previousHandler));
             pcntl_async_signals($previousAsync);
 

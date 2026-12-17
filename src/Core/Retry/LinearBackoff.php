@@ -41,8 +41,8 @@ final readonly class LinearBackoff implements BackoffStrategy
         public int $maxDelayMs = 10_000,
     ) {
         match (true) {
-            $baseDelayMs < 0 => throw InvalidConfigurationException::invalidValue('baseDelayMs', 'must be >= 0'),
-            $maxDelayMs < $baseDelayMs => throw InvalidConfigurationException::invalidValue('maxDelayMs', 'must be >= baseDelayMs'),
+            $baseDelayMs < 0 => throw InvalidConfigurationException::belowMinimum('baseDelayMs', 0),
+            $maxDelayMs < $baseDelayMs => throw InvalidConfigurationException::belowOther('maxDelayMs', 'baseDelayMs'),
             default => null,
         };
     }

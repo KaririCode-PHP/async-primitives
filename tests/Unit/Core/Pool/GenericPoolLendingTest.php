@@ -15,6 +15,8 @@ use KaririCode\AsyncPrimitives\Exception\PoolExhaustedException;
 use KaririCode\AsyncPrimitives\Tests\Fixture\FakeResource;
 use KaririCode\AsyncPrimitives\Tests\Fixture\ManualClock;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -31,7 +33,8 @@ final class GenericPoolLendingTest extends TestCase
 {
     private int $created = 0;
 
-    public function testAReleasedResourceIsResetAtOnceNotWhenItIsLentAgain(): void
+    #[Test]
+    public function aReleasedResourceIsResetAtOnceNotWhenItIsLentAgain(): void
     {
         $pool = $this->pool();
         $resource = $pool->acquire();
@@ -43,7 +46,8 @@ final class GenericPoolLendingTest extends TestCase
         self::assertSame(1, $resource->resetCount(), 'lending it again does not reset it twice');
     }
 
-    public function testAResourceWhoseResetFailsIsClosedInsteadOfKept(): void
+    #[Test]
+    public function aResourceWhoseResetFailsIsClosedInsteadOfKept(): void
     {
         $pool = $this->pool();
         $resource = $pool->acquire();
@@ -57,7 +61,8 @@ final class GenericPoolLendingTest extends TestCase
         self::assertNotSame($resource, $pool->acquire());
     }
 
-    public function testASecondReleaseCannotLendOneResourceToTwoBorrowers(): void
+    #[Test]
+    public function aSecondReleaseCannotLendOneResourceToTwoBorrowers(): void
     {
         $pool = $this->pool();
         $resource = $pool->acquire();
@@ -70,7 +75,8 @@ final class GenericPoolLendingTest extends TestCase
         self::assertNotSame($pool->acquire(), $pool->acquire());
     }
 
-    public function testAResourceThatIsNotOnLoanIsIgnoredByReleaseAndDestroy(): void
+    #[Test]
+    public function aResourceThatIsNotOnLoanIsIgnoredByReleaseAndDestroy(): void
     {
         $pool = $this->pool();
         $foreign = new FakeResource('foreign');
@@ -84,7 +90,8 @@ final class GenericPoolLendingTest extends TestCase
         self::assertSame([0, 0], [$pool->statistics->totalReleases, $pool->statistics->totalDestroyed]);
     }
 
-    public function testLoansAreTrackedByIdentityNotById(): void
+    #[Test]
+    public function loansAreTrackedByIdentityNotById(): void
     {
         $pool = new GenericPool(static fn(): FakeResource => new FakeResource('same-id'), new PoolConfiguration(maxSize: 2));
 
@@ -99,7 +106,8 @@ final class GenericPoolLendingTest extends TestCase
         self::assertFalse($first->isClosed());
     }
 
-    public function testAResourceIdleLongerThanTheLimitIsClosedInsteadOfLent(): void
+    #[Test]
+    public function aResourceIdleLongerThanTheLimitIsClosedInsteadOfLent(): void
     {
         $clock = new ManualClock();
         $pool = $this->pool(new PoolConfiguration(maxIdleTimeSec: 300), $clock);
@@ -115,7 +123,8 @@ final class GenericPoolLendingTest extends TestCase
         self::assertSame(0, $pool->statistics->healthCheckFailures);
     }
 
-    public function testAResourceIdleUpToTheLimitIsStillLent(): void
+    #[Test]
+    public function aResourceIdleUpToTheLimitIsStillLent(): void
     {
         $clock = new ManualClock();
         $pool = $this->pool(new PoolConfiguration(maxIdleTimeSec: 300), $clock);
@@ -128,7 +137,8 @@ final class GenericPoolLendingTest extends TestCase
         self::assertSame(0, $pool->statistics->idleEvictions);
     }
 
-    public function testAZeroIdleLimitKeepsIdleResourcesForever(): void
+    #[Test]
+    public function aZeroIdleLimitKeepsIdleResourcesForever(): void
     {
         $clock = new ManualClock();
         $pool = $this->pool(new PoolConfiguration(maxIdleTimeSec: 0), $clock);
@@ -140,7 +150,8 @@ final class GenericPoolLendingTest extends TestCase
         self::assertSame($resource, $pool->acquire());
     }
 
-    public function testWarmedUpResourcesAgeFromTheirCreation(): void
+    #[Test]
+    public function warmedUpResourcesAgeFromTheirCreation(): void
     {
         $clock = new ManualClock();
         $pool = $this->pool(new PoolConfiguration(minSize: 2, maxIdleTimeSec: 60, warmupOnCreate: true), $clock);
@@ -153,7 +164,8 @@ final class GenericPoolLendingTest extends TestCase
         self::assertSame(1, $pool->size);
     }
 
-    public function testTheHealthCheckRunsOnlyWhenConfigured(): void
+    #[Test]
+    public function theHealthCheckRunsOnlyWhenConfigured(): void
     {
         $checker = new class implements HealthChecker {
             public int $calls = 0;
@@ -173,7 +185,8 @@ final class GenericPoolLendingTest extends TestCase
         self::assertSame(0, $checker->calls);
     }
 
-    public function testTheGivenHealthCheckerDecides(): void
+    #[Test]
+    public function theGivenHealthCheckerDecides(): void
     {
         $checker = new class implements HealthChecker {
             public function check(PoolableResource $resource): bool
@@ -189,7 +202,8 @@ final class GenericPoolLendingTest extends TestCase
         self::assertSame(1, $pool->statistics->healthCheckFailures);
     }
 
-    public function testACheckThatThrowsCountsAsUnhealthy(): void
+    #[Test]
+    public function aCheckThatThrowsCountsAsUnhealthy(): void
     {
         $pool = $this->pool();
         $resource = $pool->acquire();
@@ -201,7 +215,8 @@ final class GenericPoolLendingTest extends TestCase
         self::assertSame(1, $pool->statistics->healthCheckFailures);
     }
 
-    public function testACloseThatThrowsStillDiscardsTheResource(): void
+    #[Test]
+    public function aCloseThatThrowsStillDiscardsTheResource(): void
     {
         $pool = $this->pool();
         $resource = $pool->acquire();
@@ -213,7 +228,8 @@ final class GenericPoolLendingTest extends TestCase
         self::assertSame(1, $pool->statistics->totalDestroyed);
     }
 
-    public function testCloseDiscardsIdleAndLentResources(): void
+    #[Test]
+    public function closeDiscardsIdleAndLentResources(): void
     {
         $pool = $this->pool(new PoolConfiguration(maxSize: 3));
         $lent = $pool->acquire();
@@ -227,7 +243,8 @@ final class GenericPoolLendingTest extends TestCase
         self::assertSame([0, 0, 0], [$pool->size, $pool->activeCount, $pool->idleCount]);
     }
 
-    public function testExhaustionReportsHowFullThePoolWas(): void
+    #[Test]
+    public function exhaustionReportsHowFullThePoolWas(): void
     {
         $pool = $this->pool(new PoolConfiguration(minSize: 0, maxSize: 1));
         $pool->acquire();
@@ -243,15 +260,40 @@ final class GenericPoolLendingTest extends TestCase
         self::assertSame(0.5, $pool->statistics->successRate);
     }
 
-    public function testAPoolWithNoAcquisitionsHasAFullSuccessRate(): void
+    #[Test]
+    public function aPoolWithNoAcquisitionsHasAFullSuccessRate(): void
     {
         self::assertSame(1.0, (new PoolStatistics())->successRate);
     }
 
-    public function testTheIdleLimitCannotBeNegative(): void
+    /**
+     * @return iterable<string, array{\Closure(): PoolConfiguration, string, ?int, ?string}>
+     */
+    public static function brokenSizes(): iterable
+    {
+        yield 'negative minimum' => [static fn(): PoolConfiguration => new PoolConfiguration(minSize: -1), 'minSize', 0, null];
+        yield 'no room at all' => [static fn(): PoolConfiguration => new PoolConfiguration(minSize: 0, maxSize: 0), 'maxSize', 1, null];
+        yield 'minimum above maximum' => [static fn(): PoolConfiguration => new PoolConfiguration(minSize: 3, maxSize: 2), 'minSize', null, 'maxSize'];
+    }
+
+    /** @param \Closure(): PoolConfiguration $build */
+    #[DataProvider('brokenSizes')]
+    #[Test]
+    public function aBrokenSizeNamesItsRuleAsData(\Closure $build, string $field, ?int $minimum, ?string $other): void
+    {
+        try {
+            $build();
+            self::fail('expected a refusal');
+        } catch (InvalidConfigurationException $refused) {
+            self::assertSame([$field, $minimum, $other], [$refused->field, $refused->minimum, $refused->other]);
+        }
+    }
+
+    #[Test]
+    public function theIdleLimitCannotBeNegative(): void
     {
         $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessage('"maxIdleTimeSec" must be >= 0 (0 means no limit).');
+        $this->expectExceptionMessage('"maxIdleTimeSec" must be >= 0.');
 
         new PoolConfiguration(maxIdleTimeSec: -1);
     }

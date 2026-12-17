@@ -10,12 +10,14 @@ use KaririCode\AsyncPrimitives\Core\Retry\RetryConfiguration;
 use KaririCode\AsyncPrimitives\Integration\ArfaBridge;
 use KaririCode\AsyncPrimitives\Tests\Fixture\FakeResource;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(ArfaBridge::class)]
 final class ArfaBridgeTest extends TestCase
 {
-    public function testExecuteSuccessRecordsMetrics(): void
+    #[Test]
+    public function executeSuccessRecordsMetrics(): void
     {
         $bridge = new ArfaBridge(new RetryConfiguration(new FixedBackoff(1)));
 
@@ -28,7 +30,8 @@ final class ArfaBridgeTest extends TestCase
         self::assertArrayHasKey('test.op', $snapshot->latencies);
     }
 
-    public function testTheLatencyOfTheWholeCallIsRecordedInMilliseconds(): void
+    #[Test]
+    public function theLatencyOfTheWholeCallIsRecordedInMilliseconds(): void
     {
         $bridge = new ArfaBridge(new RetryConfiguration(new FixedBackoff(0)));
 
@@ -43,7 +46,8 @@ final class ArfaBridgeTest extends TestCase
         self::assertLessThan(1_000.0, $latency);
     }
 
-    public function testExecuteFailureRecordsMetrics(): void
+    #[Test]
+    public function executeFailureRecordsMetrics(): void
     {
         $bridge = new ArfaBridge(new RetryConfiguration(new FixedBackoff(1), maxAttempts: 2));
 
@@ -61,7 +65,8 @@ final class ArfaBridgeTest extends TestCase
         self::assertSame(1, $snapshot->counters['failing.op.failure'] ?? 0);
     }
 
-    public function testExecuteRetriesBeforeSuccess(): void
+    #[Test]
+    public function executeRetriesBeforeSuccess(): void
     {
         $bridge = new ArfaBridge(new RetryConfiguration(new FixedBackoff(1), maxAttempts: 5));
 
@@ -78,7 +83,8 @@ final class ArfaBridgeTest extends TestCase
         self::assertSame('recovered', $result);
     }
 
-    public function testCreatePoolReturnsConfiguredPool(): void
+    #[Test]
+    public function createPoolReturnsConfiguredPool(): void
     {
         $bridge = new ArfaBridge();
         $counter = 0;
@@ -96,7 +102,8 @@ final class ArfaBridgeTest extends TestCase
         $pool->close();
     }
 
-    public function testEndToEndRetryPoolTimeout(): void
+    #[Test]
+    public function endToEndRetryPoolTimeout(): void
     {
         $bridge = new ArfaBridge(new RetryConfiguration(new FixedBackoff(1), maxAttempts: 3));
 

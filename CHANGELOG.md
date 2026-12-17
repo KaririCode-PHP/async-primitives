@@ -6,6 +6,44 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [5.1.0] — 2026-12-17
+
+Conformance with KaririCode Specification 4.8.1 (ADR-013). Nothing a 5.0
+caller uses is removed.
+
+### Added
+
+- `InvalidConfigurationException::belowMinimum()`, `notPositive()`,
+  `notFiniteOrBelow()`, `outsideRange()`, `belowOther()` and `aboveOther()`,
+  each with a fixed text, and the typed data `$field`, `$minimum`,
+  `$maximum` and `$other`.
+- `ProcessSignalException::pcntlUnavailable()`, `uncatchable()`,
+  `notASignal()` and `refused()`, and the typed `$signal`.
+- `TimeoutException::$operation` and `$elapsedSeconds`.
+- Instruction lanes `async-pool` and `async-retry`, with their baseline in
+  `tools/quality/devkit-instructions.json` and `composer perf-cachegrind`
+  (§13.4); 5.1.0 counts the same instructions as 5.0.0.
+- `ExceptionShapeTest` and `TestNamesTest` in the conformance suite.
+
+### Changed
+
+- Every configuration and signal failure states its rule in a fixed text;
+  a `TimeoutException` no longer writes the operation name or the elapsed
+  time into its message. Messages are not part of the compatibility
+  promise (§32.3).
+- The five `@psalm-suppress` name the tool limitation they work around
+  (E-077); two private properties take names that do not ask a question
+  (E-089).
+- Tests carry `#[Test]` and no `test` prefix (§19.8).
+- CI runs KaririCode Devkit 1.9.0 from its release PHAR, checked by SHA-256;
+  `composer.json` declares Specification 4.8.1.
+
+### Deprecated
+
+- `InvalidConfigurationException::invalidValue()` and
+  `ProcessSignalException::registrationFailed()`, which take their text
+  from the caller: use the constructor of the rule. Both go in 6.0.0.
+
 ## [5.0.0] — 2026-12-16
 
 The folders of `src/` follow the project structure of the KaririCode

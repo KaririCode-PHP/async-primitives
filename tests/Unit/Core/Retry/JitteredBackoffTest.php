@@ -7,13 +7,15 @@ namespace KaririCode\AsyncPrimitives\Tests\Unit\Core\Retry;
 use KaririCode\AsyncPrimitives\Core\Retry\JitteredBackoff;
 use KaririCode\AsyncPrimitives\Core\Retry\JitterMode;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(JitteredBackoff::class)]
 #[CoversClass(JitterMode::class)]
 final class JitteredBackoffTest extends TestCase
 {
-    public function testFullJitterProducesValuesBelowCap(): void
+    #[Test]
+    public function fullJitterProducesValuesBelowCap(): void
     {
         $backoff = new JitteredBackoff(baseDelayMs: 100, maxDelayMs: 5_000, mode: JitterMode::Full);
 
@@ -24,7 +26,8 @@ final class JitteredBackoffTest extends TestCase
         }
     }
 
-    public function testEqualJitterProducesBoundedLowerHalf(): void
+    #[Test]
+    public function equalJitterProducesBoundedLowerHalf(): void
     {
         $backoff = new JitteredBackoff(baseDelayMs: 100, maxDelayMs: 10_000, mode: JitterMode::Equal);
 
@@ -36,7 +39,8 @@ final class JitteredBackoffTest extends TestCase
         }
     }
 
-    public function testDecorrelatedJitterNeverGoesBelowBase(): void
+    #[Test]
+    public function decorrelatedJitterNeverGoesBelowBase(): void
     {
         $backoff = new JitteredBackoff(baseDelayMs: 50, maxDelayMs: 5_000, mode: JitterMode::Decorrelated);
 
@@ -47,12 +51,14 @@ final class JitteredBackoffTest extends TestCase
         }
     }
 
-    public function testHasJitterAlwaysReturnsTrue(): void
+    #[Test]
+    public function hasJitterAlwaysReturnsTrue(): void
     {
         self::assertTrue((new JitteredBackoff())->hasJitter());
     }
 
-    public function testDelayNeverExceedsMaximum(): void
+    #[Test]
+    public function delayNeverExceedsMaximum(): void
     {
         $backoff = new JitteredBackoff(baseDelayMs: 1_000, maxDelayMs: 2_000, mode: JitterMode::Full);
 

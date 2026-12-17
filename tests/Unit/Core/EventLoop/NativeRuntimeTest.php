@@ -7,12 +7,14 @@ namespace KaririCode\AsyncPrimitives\Tests\Unit\Core\EventLoop;
 use KaririCode\AsyncPrimitives\Core\EventLoop\NativeRuntime;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RequiresFunction;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(NativeRuntime::class)]
 final class NativeRuntimeTest extends TestCase
 {
-    public function testItIsAlwaysAvailableWithInlineTimersAndNoCoroutines(): void
+    #[Test]
+    public function itIsAlwaysAvailableWithInlineTimersAndNoCoroutines(): void
     {
         $runtime = new NativeRuntime();
 
@@ -23,7 +25,8 @@ final class NativeRuntimeTest extends TestCase
         self::assertSame(\function_exists('pcntl_signal'), $runtime->supportsSignals());
     }
 
-    public function testATimeOfZeroOrLessDoesNotWait(): void
+    #[Test]
+    public function aTimeOfZeroOrLessDoesNotWait(): void
     {
         $runtime = new NativeRuntime();
         $started = hrtime(true);
@@ -34,7 +37,8 @@ final class NativeRuntimeTest extends TestCase
         self::assertLessThan(0.05, (hrtime(true) - $started) / 1e9);
     }
 
-    public function testSleepBlocksForTheGivenMilliseconds(): void
+    #[Test]
+    public function sleepBlocksForTheGivenMilliseconds(): void
     {
         $started = hrtime(true);
 
@@ -43,7 +47,8 @@ final class NativeRuntimeTest extends TestCase
         self::assertGreaterThanOrEqual(0.03, (hrtime(true) - $started) / 1e9);
     }
 
-    public function testATimerRunsInlineAfterItsDelayAndIdsDoNotRepeat(): void
+    #[Test]
+    public function aTimerRunsInlineAfterItsDelayAndIdsDoNotRepeat(): void
     {
         $runtime = new NativeRuntime();
         $ran = [];
@@ -59,7 +64,8 @@ final class NativeRuntimeTest extends TestCase
         self::assertSame([1, 2], [$first, $second]);
     }
 
-    public function testCancellingAnUnknownOrFiredTimerIsIgnored(): void
+    #[Test]
+    public function cancellingAnUnknownOrFiredTimerIsIgnored(): void
     {
         $runtime = new NativeRuntime();
         $id = $runtime->delay(0, static fn(): null => null);
@@ -72,7 +78,8 @@ final class NativeRuntimeTest extends TestCase
     }
 
     #[RequiresFunction('pcntl_alarm')]
-    public function testASignalHandlerCanCancelATimerWhileItsDelayRuns(): void
+    #[Test]
+    public function aSignalHandlerCanCancelATimerWhileItsDelayRuns(): void
     {
         $runtime = new NativeRuntime();
         $ran = false;

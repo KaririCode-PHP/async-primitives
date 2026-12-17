@@ -57,7 +57,7 @@ final class SignalHandler
     public function on(int $signal, callable $listener): self
     {
         if (!\function_exists('pcntl_signal')) {
-            throw ProcessSignalException::registrationFailed($signal, 'ext-pcntl is not available');
+            throw ProcessSignalException::pcntlUnavailable($signal);
         }
 
         if (!isset($this->listeners[$signal])) {
@@ -73,17 +73,17 @@ final class SignalHandler
     {
         // PHP ends the process with a fatal error rather than report these two
         if ($signal === \SIGKILL || $signal === \SIGSTOP) {
-            throw ProcessSignalException::registrationFailed($signal, 'SIGKILL and SIGSTOP cannot be caught');
+            throw ProcessSignalException::uncatchable($signal);
         }
 
         try {
             $installed = pcntl_signal($signal, $this->dispatch(...));
         } catch (\ValueError) {
-            throw ProcessSignalException::registrationFailed($signal, 'not a signal number on this platform');
+            throw ProcessSignalException::notASignal($signal);
         }
 
         if (!$installed) {
-            throw ProcessSignalException::registrationFailed($signal);
+            throw ProcessSignalException::refused($signal);
         }
 
         pcntl_async_signals(true);

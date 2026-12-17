@@ -9,6 +9,7 @@ use KaririCode\AsyncPrimitives\Core\Process\SignalHandler;
 use KaririCode\AsyncPrimitives\Exception\ProcessSignalException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RequiresFunction;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(SignalHandler::class)]
@@ -24,7 +25,8 @@ final class SignalHandlerTest extends TestCase
         pcntl_signal(\SIGUSR2, \SIG_DFL);
     }
 
-    public function testEveryListenerOfASignalRunsInRegistrationOrder(): void
+    #[Test]
+    public function everyListenerOfASignalRunsInRegistrationOrder(): void
     {
         $calls = [];
         (new SignalHandler())
@@ -42,7 +44,8 @@ final class SignalHandlerTest extends TestCase
         self::assertTrue(pcntl_async_signals(), 'delivery is asynchronous once a listener is installed');
     }
 
-    public function testListenersOfOtherSignalsDoNotRun(): void
+    #[Test]
+    public function listenersOfOtherSignalsDoNotRun(): void
     {
         $calls = [];
         (new SignalHandler())
@@ -59,7 +62,8 @@ final class SignalHandlerTest extends TestCase
         self::assertSame(['usr2'], $calls);
     }
 
-    public function testSigkillAndSigstopAreRefusedBeforePhpWouldEndTheProcess(): void
+    #[Test]
+    public function sigkillAndSigstopAreRefusedBeforePhpWouldEndTheProcess(): void
     {
         foreach ([\SIGKILL, \SIGSTOP] as $signal) {
             try {
@@ -67,24 +71,26 @@ final class SignalHandlerTest extends TestCase
                 self::fail('signal ' . $signal . ' cannot be caught');
             } catch (ProcessSignalException $e) {
                 self::assertSame(1400, $e->getCode());
-                self::assertStringContainsString('signal ' . $signal . ' could not be installed: "SIGKILL and SIGSTOP cannot be caught".', $e->getMessage());
+                self::assertStringContainsString('signal ' . $signal . ' could not be installed: SIGKILL and SIGSTOP cannot be caught.', $e->getMessage());
             }
         }
     }
 
-    public function testANumberOutsideThePlatformRangeIsRefused(): void
+    #[Test]
+    public function aNumberOutsideThePlatformRangeIsRefused(): void
     {
         foreach ([0, 9999] as $signal) {
             try {
                 (new SignalHandler())->on($signal, static function (int $signo): void {});
                 self::fail($signal . ' is no signal');
             } catch (ProcessSignalException $e) {
-                self::assertStringEndsWith('could not be installed: "not a signal number on this platform".', $e->getMessage());
+                self::assertStringEndsWith('could not be installed: it is not a signal number on this platform.', $e->getMessage());
             }
         }
     }
 
-    public function testARefusedSignalRegistersNoListener(): void
+    #[Test]
+    public function aRefusedSignalRegistersNoListener(): void
     {
         $handler = new SignalHandler();
 
@@ -97,7 +103,8 @@ final class SignalHandlerTest extends TestCase
         $handler->on(\SIGKILL, static function (int $signo): void {});
     }
 
-    public function testATermSignalRaisesTheShutdownFlag(): void
+    #[Test]
+    public function aTermSignalRaisesTheShutdownFlag(): void
     {
         $previous = pcntl_signal_get_handler(\SIGTERM);
         $shutdown = new GracefulShutdown();
@@ -112,7 +119,8 @@ final class SignalHandlerTest extends TestCase
         }
     }
 
-    public function testPendingSignalsAreDispatchedBeforeTheFlagIsRead(): void
+    #[Test]
+    public function pendingSignalsAreDispatchedBeforeTheFlagIsRead(): void
     {
         $previous = pcntl_signal_get_handler(\SIGTERM);
         $shutdown = new GracefulShutdown();
@@ -128,7 +136,8 @@ final class SignalHandlerTest extends TestCase
         }
     }
 
-    public function testAnInterruptRaisesTheShutdownFlagToo(): void
+    #[Test]
+    public function anInterruptRaisesTheShutdownFlagToo(): void
     {
         $previous = pcntl_signal_get_handler(\SIGINT);
         $shutdown = new GracefulShutdown(new SignalHandler());

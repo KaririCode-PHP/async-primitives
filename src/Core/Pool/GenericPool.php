@@ -232,17 +232,17 @@ final class GenericPool implements Pool
         return (float) $this->clock->now()->format('U.u');
     }
 
-    /** @psalm-suppress PropertyNotSetInConstructor virtual: computed by its get hook, nothing is stored */
+    /** @psalm-suppress PropertyNotSetInConstructor virtual: computed by its get hook, nothing is stored; Psalm 6 reads a virtual hooked property as one the constructor must set (E-077) */
     public int $activeCount {
         get => \count($this->active);
     }
 
-    /** @psalm-suppress PropertyNotSetInConstructor virtual: computed by its get hook, nothing is stored */
+    /** @psalm-suppress PropertyNotSetInConstructor virtual: computed by its get hook, nothing is stored; Psalm 6 reads a virtual hooked property as one the constructor must set (E-077) */
     public int $idleCount {
         get => $this->idle->count();
     }
 
-    /** @psalm-suppress PropertyNotSetInConstructor virtual: computed by its get hook, nothing is stored */
+    /** @psalm-suppress PropertyNotSetInConstructor virtual: computed by its get hook, nothing is stored; Psalm 6 reads a virtual hooked property as one the constructor must set (E-077) */
     public int $size {
         get => \count($this->active) + $this->idle->count();
     }

@@ -14,6 +14,7 @@ use KaririCode\AsyncPrimitives\Core\Retry\JitteredBackoff;
 use KaririCode\AsyncPrimitives\Core\Retry\JitterMode;
 use KaririCode\AsyncPrimitives\Tests\Fixture\ManualClock;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Random\Engine\Xoshiro256StarStar;
 use Random\Randomizer;
@@ -28,7 +29,8 @@ use Random\Randomizer;
 #[CoversClass(JitteredBackoff::class)]
 final class DeterminismTest extends TestCase
 {
-    public function testTheSystemClockReadsTheWallClock(): void
+    #[Test]
+    public function theSystemClockReadsTheWallClock(): void
     {
         $before = new \DateTimeImmutable();
         $now = (new SystemClock())->now();
@@ -37,7 +39,8 @@ final class DeterminismTest extends TestCase
         self::assertLessThan(2, $now->getTimestamp() - $before->getTimestamp());
     }
 
-    public function testTheSameSeedGivesTheSameJitter(): void
+    #[Test]
+    public function theSameSeedGivesTheSameJitter(): void
     {
         $delays = static fn(): array => array_map(
             (new JitteredBackoff(100, 10_000, JitterMode::Full, new Randomizer(new Xoshiro256StarStar(42))))->calculateDelay(...),
@@ -47,21 +50,24 @@ final class DeterminismTest extends TestCase
         self::assertSame($delays(), $delays());
     }
 
-    public function testExponentialJitterIsReproducibleToo(): void
+    #[Test]
+    public function exponentialJitterIsReproducibleToo(): void
     {
         $backoff = static fn(): ExponentialBackoff => new ExponentialBackoff(100, 2.0, 10_000, 0.5, new Randomizer(new Xoshiro256StarStar(7)));
 
         self::assertSame($backoff()->calculateDelay(3), $backoff()->calculateDelay(3));
     }
 
-    public function testSnapshotsAreStampedByTheInjectedClock(): void
+    #[Test]
+    public function snapshotsAreStampedByTheInjectedClock(): void
     {
         $clock = new ManualClock('2026-10-01 08:30:00');
 
         self::assertSame('2026-10-01 08:30:00', (new InMemoryMetricsCollector($clock))->snapshot()->capturedAt->format('Y-m-d H:i:s'));
     }
 
-    public function testThroughputWindowMovesWithTheClockNotWithSleep(): void
+    #[Test]
+    public function throughputWindowMovesWithTheClockNotWithSleep(): void
     {
         $clock = new ManualClock();
         $throughput = new ThroughputCalculator(windowSeconds: 10.0, clock: $clock);

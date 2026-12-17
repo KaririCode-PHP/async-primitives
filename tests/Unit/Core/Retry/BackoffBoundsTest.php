@@ -12,6 +12,7 @@ use KaririCode\AsyncPrimitives\Core\Retry\LinearBackoff;
 use KaririCode\AsyncPrimitives\Exception\InvalidConfigurationException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Random\Engine\Xoshiro256StarStar;
 use Random\Randomizer;
@@ -31,7 +32,7 @@ final class BackoffBoundsTest extends TestCase
     public static function invalidConfigurations(): iterable
     {
         yield 'exponential, negative base' => [static fn(): object => new ExponentialBackoff(baseDelayMs: -1), '"baseDelayMs" must be >= 0.'];
-        yield 'exponential, cap below base' => [static fn(): object => new ExponentialBackoff(baseDelayMs: 500, maxDelayMs: 499), '"maxDelayMs" must be >= baseDelayMs.'];
+        yield 'exponential, cap below base' => [static fn(): object => new ExponentialBackoff(baseDelayMs: 500, maxDelayMs: 499), '"maxDelayMs" must be >= "baseDelayMs".'];
         yield 'exponential, shrinking multiplier' => [static fn(): object => new ExponentialBackoff(multiplier: 0.99), '"multiplier" must be a finite number >= 1.'];
         yield 'exponential, infinite multiplier' => [static fn(): object => new ExponentialBackoff(multiplier: INF), '"multiplier" must be a finite number >= 1.'];
         yield 'exponential, NaN multiplier' => [static fn(): object => new ExponentialBackoff(multiplier: NAN), '"multiplier" must be a finite number >= 1.'];
@@ -39,15 +40,16 @@ final class BackoffBoundsTest extends TestCase
         yield 'exponential, jitter above 1' => [static fn(): object => new ExponentialBackoff(jitterFactor: 1.01), '"jitterFactor" must be between 0 and 1.'];
         yield 'exponential, NaN jitter' => [static fn(): object => new ExponentialBackoff(jitterFactor: NAN), '"jitterFactor" must be between 0 and 1.'];
         yield 'linear, negative base' => [static fn(): object => new LinearBackoff(baseDelayMs: -1), '"baseDelayMs" must be >= 0.'];
-        yield 'linear, cap below base' => [static fn(): object => new LinearBackoff(baseDelayMs: 200, maxDelayMs: 199), '"maxDelayMs" must be >= baseDelayMs.'];
+        yield 'linear, cap below base' => [static fn(): object => new LinearBackoff(baseDelayMs: 200, maxDelayMs: 199), '"maxDelayMs" must be >= "baseDelayMs".'];
         yield 'fixed, negative delay' => [static fn(): object => new FixedBackoff(-1), '"delayMs" must be >= 0.'];
         yield 'jittered, negative base' => [static fn(): object => new JitteredBackoff(baseDelayMs: -1), '"baseDelayMs" must be >= 0.'];
-        yield 'jittered, cap below base' => [static fn(): object => new JitteredBackoff(baseDelayMs: 100, maxDelayMs: 99), '"maxDelayMs" must be >= baseDelayMs.'];
+        yield 'jittered, cap below base' => [static fn(): object => new JitteredBackoff(baseDelayMs: 100, maxDelayMs: 99), '"maxDelayMs" must be >= "baseDelayMs".'];
     }
 
     /** @param \Closure(): object $build */
     #[DataProvider('invalidConfigurations')]
-    public function testAConfigurationThatBreaksItsBoundsIsRefused(\Closure $build, string $message): void
+    #[Test]
+    public function aConfigurationThatBreaksItsBoundsIsRefused(\Closure $build, string $message): void
     {
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessage($message);
@@ -55,7 +57,8 @@ final class BackoffBoundsTest extends TestCase
         $build();
     }
 
-    public function testTheEdgesOfEachRangeAreAccepted(): void
+    #[Test]
+    public function theEdgesOfEachRangeAreAccepted(): void
     {
         self::assertSame(0, (new ExponentialBackoff(baseDelayMs: 0, maxDelayMs: 0, multiplier: 1.0, jitterFactor: 1.0))->calculateDelay(5));
         self::assertSame(250, (new ExponentialBackoff(baseDelayMs: 250, maxDelayMs: 250, multiplier: 1.0, jitterFactor: 0.0))->calculateDelay(9));
@@ -65,7 +68,8 @@ final class BackoffBoundsTest extends TestCase
         self::assertSame(1, (new JitteredBackoff(baseDelayMs: 1, maxDelayMs: 1))->calculateDelay(7));
     }
 
-    public function testJitterTakesTimeOffTheDelaySoTheCapHoldsAndStillSpreads(): void
+    #[Test]
+    public function jitterTakesTimeOffTheDelaySoTheCapHoldsAndStillSpreads(): void
     {
         $randomizer = new Randomizer(new Xoshiro256StarStar(7));
         $backoff = new ExponentialBackoff(baseDelayMs: 100, multiplier: 2.0, maxDelayMs: 1_000, jitterFactor: 0.5, randomizer: $randomizer);
@@ -84,7 +88,8 @@ final class BackoffBoundsTest extends TestCase
         self::assertGreaterThan(10, \count(array_unique($atCap)), 'clients at the cap still spread out');
     }
 
-    public function testAnAttemptBelowOneCountsAsTheFirst(): void
+    #[Test]
+    public function anAttemptBelowOneCountsAsTheFirst(): void
     {
         $exponential = new ExponentialBackoff(baseDelayMs: 100, jitterFactor: 0.0);
         $linear = new LinearBackoff(baseDelayMs: 100);
@@ -97,7 +102,8 @@ final class BackoffBoundsTest extends TestCase
         }
     }
 
-    public function testHugeAttemptNumbersStayAtTheCapWithoutOverflow(): void
+    #[Test]
+    public function hugeAttemptNumbersStayAtTheCapWithoutOverflow(): void
     {
         self::assertSame(30_000, (new ExponentialBackoff(jitterFactor: 0.0))->calculateDelay(PHP_INT_MAX));
         self::assertSame(10_000, (new LinearBackoff(baseDelayMs: 100, maxDelayMs: 10_000))->calculateDelay(PHP_INT_MAX));
@@ -105,14 +111,16 @@ final class BackoffBoundsTest extends TestCase
         self::assertLessThanOrEqual(30_000, (new JitteredBackoff(mode: JitterMode::Equal))->calculateDelay(PHP_INT_MAX));
     }
 
-    public function testLinearGrowthStopsExactlyAtTheCap(): void
+    #[Test]
+    public function linearGrowthStopsExactlyAtTheCap(): void
     {
         $backoff = new LinearBackoff(baseDelayMs: 300, maxDelayMs: 1_000);
 
         self::assertSame([300, 600, 900, 1_000, 1_000], array_map($backoff->calculateDelay(...), [1, 2, 3, 4, 5]));
     }
 
-    public function testEqualJitterNeverWaitsLessThanHalfOrMoreThanTheCap(): void
+    #[Test]
+    public function equalJitterNeverWaitsLessThanHalfOrMoreThanTheCap(): void
     {
         $backoff = new JitteredBackoff(baseDelayMs: 100, maxDelayMs: 30_000, mode: JitterMode::Equal, randomizer: new Randomizer(new Xoshiro256StarStar(11)));
         $seen = [];
@@ -126,7 +134,8 @@ final class BackoffBoundsTest extends TestCase
         self::assertGreaterThan(300, \count(array_unique($seen)), 'spread over the whole upper half');
     }
 
-    public function testADecorrelatedSequenceRestartsFromTheBaseAtAttemptOne(): void
+    #[Test]
+    public function aDecorrelatedSequenceRestartsFromTheBaseAtAttemptOne(): void
     {
         $backoff = new JitteredBackoff(baseDelayMs: 100, maxDelayMs: 1_000_000, mode: JitterMode::Decorrelated, randomizer: new Randomizer(new Xoshiro256StarStar(5)));
 
@@ -141,7 +150,8 @@ final class BackoffBoundsTest extends TestCase
         }
     }
 
-    public function testADecorrelatedDelayGrowsFromThePreviousOne(): void
+    #[Test]
+    public function aDecorrelatedDelayGrowsFromThePreviousOne(): void
     {
         $backoff = new JitteredBackoff(baseDelayMs: 100, maxDelayMs: 1_000_000, mode: JitterMode::Decorrelated, randomizer: new Randomizer(new Xoshiro256StarStar(9)));
         $previous = $backoff->calculateDelay(1);
@@ -154,7 +164,8 @@ final class BackoffBoundsTest extends TestCase
         }
     }
 
-    public function testADecorrelatedDelayCanTripleThePreviousOne(): void
+    #[Test]
+    public function aDecorrelatedDelayCanTripleThePreviousOne(): void
     {
         $backoff = new JitteredBackoff(baseDelayMs: 100, maxDelayMs: 100_000_000, mode: JitterMode::Decorrelated, randomizer: new Randomizer(new Xoshiro256StarStar(21)));
         $beyondDouble = 0;
@@ -172,7 +183,8 @@ final class BackoffBoundsTest extends TestCase
         self::assertGreaterThan(10, $beyondDouble, 'the range reaches previous × 3, not just × 2');
     }
 
-    public function testEqualJitterTreatsAnAttemptBelowOneAsTheFirst(): void
+    #[Test]
+    public function equalJitterTreatsAnAttemptBelowOneAsTheFirst(): void
     {
         $backoff = new JitteredBackoff(baseDelayMs: 100, maxDelayMs: 30_000, mode: JitterMode::Equal, randomizer: new Randomizer(new Xoshiro256StarStar(17)));
         $seen = [];
@@ -185,7 +197,8 @@ final class BackoffBoundsTest extends TestCase
         self::assertGreaterThan(50, max($seen), 'the cap of attempt 1 (100 ms), not half of it');
     }
 
-    public function testADecorrelatedDelayIsCapped(): void
+    #[Test]
+    public function aDecorrelatedDelayIsCapped(): void
     {
         $backoff = new JitteredBackoff(baseDelayMs: 900, maxDelayMs: 1_000, mode: JitterMode::Decorrelated, randomizer: new Randomizer(new Xoshiro256StarStar(13)));
 
@@ -194,7 +207,8 @@ final class BackoffBoundsTest extends TestCase
         }
     }
 
-    public function testAZeroBaseStillWaitsAtLeastOneMillisecondUnderTheCap(): void
+    #[Test]
+    public function aZeroBaseStillWaitsAtLeastOneMillisecondUnderTheCap(): void
     {
         $backoff = new JitteredBackoff(baseDelayMs: 0, maxDelayMs: 50, mode: JitterMode::Full, randomizer: new Randomizer(new Xoshiro256StarStar(1)));
 

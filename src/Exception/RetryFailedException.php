@@ -31,7 +31,8 @@ use KaririCode\Exception\RuntimeException;
  *         $e->getPrevious();   // the last failure
  *     }
  *
- * References: KaririCode Spec V4.3.3 §8.4; ADR-004, ADR-007.
+ * References: KaririCode Spec V4.3.3 §8.4; ADR-004, ADR-007; ADR-013 (two
+ * codes until 6.0.0).
  *
  * @see https://github.com/KaririCode-PHP/exception/blob/main/CODE-BLOCKS.md
  *

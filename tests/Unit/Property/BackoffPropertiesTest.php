@@ -14,6 +14,7 @@ use KaririCode\AsyncPrimitives\Core\Retry\JitterMode;
 use KaririCode\AsyncPrimitives\Core\Retry\LinearBackoff;
 use KaririCode\AsyncPrimitives\Core\Retry\RetryConfiguration;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -33,7 +34,8 @@ final class BackoffPropertiesTest extends TestCase
 {
     use TestTrait;
 
-    public function testExponentialDelaysGrowUpToTheCap(): void
+    #[Test]
+    public function exponentialDelaysGrowUpToTheCap(): void
     {
         $this->forAll(Generators::choose(1, 1_000), Generators::choose(1, 60_000), Generators::choose(1, 40))
             ->then(function (int $base, int $cap, int $attempt): void {
@@ -44,7 +46,8 @@ final class BackoffPropertiesTest extends TestCase
             });
     }
 
-    public function testLinearDelaysAreBaseTimesAttemptCapped(): void
+    #[Test]
+    public function linearDelaysAreBaseTimesAttemptCapped(): void
     {
         $this->forAll(Generators::choose(1, 1_000), Generators::choose(1, 60_000), Generators::choose(1, 100))
             ->then(function (int $base, int $cap, int $attempt): void {
@@ -54,7 +57,8 @@ final class BackoffPropertiesTest extends TestCase
             });
     }
 
-    public function testFixedDelaysNeverChange(): void
+    #[Test]
+    public function fixedDelaysNeverChange(): void
     {
         $this->forAll(Generators::choose(0, 10_000), Generators::choose(1, 100))
             ->then(function (int $delay, int $attempt): void {
@@ -62,7 +66,8 @@ final class BackoffPropertiesTest extends TestCase
             });
     }
 
-    public function testEveryJitterModeStaysBetweenOneMillisecondAndTheCap(): void
+    #[Test]
+    public function everyJitterModeStaysBetweenOneMillisecondAndTheCap(): void
     {
         $this->forAll(Generators::choose(1, 1_000), Generators::choose(1, 60_000), Generators::choose(1, 30), Generators::elements(JitterMode::Full, JitterMode::Equal, JitterMode::Decorrelated))
             ->then(function (int $base, int $cap, int $attempt, JitterMode $mode): void {
@@ -74,7 +79,8 @@ final class BackoffPropertiesTest extends TestCase
             });
     }
 
-    public function testThePolicyRetriesOnlyWhileTheBudgetLasts(): void
+    #[Test]
+    public function thePolicyRetriesOnlyWhileTheBudgetLasts(): void
     {
         $this->forAll(Generators::choose(1, 10), Generators::choose(1, 20))
             ->then(function (int $maxAttempts, int $attempt): void {

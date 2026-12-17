@@ -40,8 +40,9 @@ use KaririCode\Exception\Category;
  *     $deadlocksOnly = new RetryConfiguration(new JitteredBackoff(), isRetriable: static fn (\Throwable $e): bool => $e instanceof \PDOException && $e->getCode() === '40001');
  *
  * References: ADR-002 (readonly vs final class + private(set)); ADR-004
- * (Contract Retry Policy); ADR-011 (retry by category); KaririCode Spec
- * V4.3.3 §8.4; KaririCode Specification ADR-001.
+ * (Contract Retry Policy); ADR-011 (retry by category); ADR-013 (the
+ * predicate's name); KaririCode Spec V4.3.3 §8.4; KaririCode Specification
+ * ADR-001.
  *
  * @see https://resilience4j.readme.io/docs/retry
  *
@@ -52,7 +53,7 @@ use KaririCode\Exception\Category;
 final readonly class RetryConfiguration
 {
     /** @var \Closure(\Throwable): bool */
-    private \Closure $isRetriable;
+    private \Closure $retryPredicate;
 
     /**
      * @param BackoffStrategy                 $backoff     Delay calculation strategy
@@ -65,17 +66,17 @@ final readonly class RetryConfiguration
         ?callable $isRetriable = null,
     ) {
         if ($maxAttempts < 1) {
-            throw InvalidConfigurationException::invalidValue('maxAttempts', 'must be >= 1 (the first call counts)');
+            throw InvalidConfigurationException::belowMinimum('maxAttempts', 1);
         }
 
-        $this->isRetriable = $isRetriable !== null
+        $this->retryPredicate = $isRetriable !== null
             ? $isRetriable(...)
             : self::isTransient(...);
     }
 
     public function shouldRetry(\Throwable $throwable): bool
     {
-        return ($this->isRetriable)($throwable);
+        return ($this->retryPredicate)($throwable);
     }
 
     /**

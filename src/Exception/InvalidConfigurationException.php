@@ -16,8 +16,10 @@ use KaririCode\Exception\ConfigurationException;
  * kariricode/contract Configuration failure, built by a named
  * constructor.
  *
- * Preconditions: $field names the parameter; $rule is the library's fixed
- * text for the rule.
+ * Preconditions: each named constructor states one rule in a fixed text; the
+ * parameter is `$field`, and the bounds of the rule are `$minimum`,
+ * `$maximum` and `$other` (Specification 4.8.1 §8.4; ADR-013). invalidValue(),
+ * which takes the rule's text from its caller, stays deprecated until 6.0.0.
  *
  * Thread-safety: an exception belongs to the call that threw it.
  *
@@ -36,8 +38,85 @@ use KaririCode\Exception\ConfigurationException;
  */
 final class InvalidConfigurationException extends ConfigurationException
 {
+    /** The configuration parameter that breaks its rule. */
+    public private(set) string $field = '';
+
+    /** The least value the parameter accepts, when its rule is a floor or a range. */
+    public private(set) int|float|null $minimum = null;
+
+    /** The greatest value the parameter accepts, when its rule is a range. */
+    public private(set) int|float|null $maximum = null;
+
+    /** The parameter whose value bounds this one. */
+    public private(set) ?string $other = null;
+
+    private function __construct(AsyncCode $code, string $message, string $field)
+    {
+        parent::__construct($code, $message);
+        $this->field = $field;
+    }
+
+    public static function belowMinimum(string $field, int $minimum): self
+    {
+        $invalid = new self(code: AsyncCode::InvalidConfiguration, message: sprintf('The configuration value %s must be >= %d.', self::quote($field), $minimum), field: $field);
+        $invalid->minimum = $minimum;
+
+        return $invalid;
+    }
+
+    public static function notPositive(string $field): self
+    {
+        return new self(code: AsyncCode::InvalidConfiguration, message: sprintf('The configuration value %s must be a finite number above 0.', self::quote($field)), field: $field);
+    }
+
+    public static function notFiniteOrBelow(string $field, float $minimum): self
+    {
+        $invalid = new self(code: AsyncCode::InvalidConfiguration, message: sprintf('The configuration value %s must be a finite number >= %s.', self::quote($field), self::number($minimum)), field: $field);
+        $invalid->minimum = $minimum;
+
+        return $invalid;
+    }
+
+    public static function outsideRange(string $field, float $minimum, float $maximum): self
+    {
+        $invalid = new self(
+            code: AsyncCode::InvalidConfiguration,
+            message: sprintf('The configuration value %s must be between %s and %s.', self::quote($field), self::number($minimum), self::number($maximum)),
+            field: $field,
+        );
+        $invalid->minimum = $minimum;
+        $invalid->maximum = $maximum;
+
+        return $invalid;
+    }
+
+    public static function belowOther(string $field, string $other): self
+    {
+        $invalid = new self(code: AsyncCode::InvalidConfiguration, message: sprintf('The configuration value %s must be >= %s.', self::quote($field), self::quote($other)), field: $field);
+        $invalid->other = $other;
+
+        return $invalid;
+    }
+
+    public static function aboveOther(string $field, string $other): self
+    {
+        $invalid = new self(code: AsyncCode::InvalidConfiguration, message: sprintf('The configuration value %s must not exceed %s.', self::quote($field), self::quote($other)), field: $field);
+        $invalid->other = $other;
+
+        return $invalid;
+    }
+
+    /**
+     * @deprecated 5.1.0 Removed in 6.0.0: use the named constructor of the rule, which states it (Specification 4.8.1 §8.4; ADR-013).
+     */
     public static function invalidValue(string $field, string $rule): self
     {
-        return new self(AsyncCode::InvalidConfiguration, sprintf('The configuration value %s %s.', self::quote($field), $rule));
+        return new self(code: AsyncCode::InvalidConfiguration, message: sprintf('The configuration value %s %s.', self::quote($field), $rule), field: $field);
+    }
+
+    /** A bound as the rule writes it: 1, 0.5. */
+    private static function number(float $value): string
+    {
+        return rtrim(rtrim(sprintf('%.3F', $value), '0'), '.');
     }
 }

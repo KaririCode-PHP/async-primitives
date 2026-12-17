@@ -42,7 +42,7 @@ final readonly class TimeoutConfiguration
         public string $message = '',
     ) {
         if (!is_finite($defaultSeconds) || $defaultSeconds <= 0.0) {
-            throw InvalidConfigurationException::invalidValue('defaultSeconds', 'must be a finite number above 0');
+            throw InvalidConfigurationException::notPositive('defaultSeconds');
         }
     }
 }
