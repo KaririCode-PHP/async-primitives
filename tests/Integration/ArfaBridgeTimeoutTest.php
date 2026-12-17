@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace KaririCode\AsyncPrimitives\Tests\Integration;
 
+use KaririCode\AsyncPrimitives\Core\Process\WorkerRunner;
+use KaririCode\AsyncPrimitives\Core\Promise\PromiseRetry;
+use KaririCode\AsyncPrimitives\Core\Retry\FixedBackoff;
+use KaririCode\AsyncPrimitives\Core\Retry\RetryConfiguration;
+use KaririCode\AsyncPrimitives\Core\Timeout\TimeoutConfiguration;
 use KaririCode\AsyncPrimitives\Exception\InvalidConfigurationException;
 use KaririCode\AsyncPrimitives\Exception\RetryFailedException;
 use KaririCode\AsyncPrimitives\Exception\TimeoutException;
 use KaririCode\AsyncPrimitives\Integration\ArfaBridge;
-use KaririCode\AsyncPrimitives\Process\WorkerRunner;
-use KaririCode\AsyncPrimitives\Promise\PromiseRetry;
-use KaririCode\AsyncPrimitives\Retry\FixedBackoff;
-use KaririCode\AsyncPrimitives\Retry\RetryConfiguration;
-use KaririCode\AsyncPrimitives\Timeout\TimeoutConfiguration;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 

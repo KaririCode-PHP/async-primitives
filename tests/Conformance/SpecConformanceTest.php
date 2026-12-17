@@ -237,7 +237,7 @@ final class SpecConformanceTest extends TestCase
             }
 
             self::assertGreaterThan(0, $factories, $type->getName());
-            self::assertSame(0, preg_match('/new self\(\s*+(?!AsyncCode::)/', $source), $type->getName() . ': every code is an AsyncCode case');
+            self::assertSame(0, preg_match('/new self\(\s*+(?!(?:(?:error)?[cC]ode:\s*+)?AsyncCode::)/', $source), $type->getName() . ': every code is an AsyncCode case');
             self::assertFalse(self::interpolates($source), $type->getName() . ': no interpolated values; identifiers go through quote() (E-047)');
         }
     }

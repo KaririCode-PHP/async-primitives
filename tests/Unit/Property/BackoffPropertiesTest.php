@@ -6,13 +6,13 @@ namespace KaririCode\AsyncPrimitives\Tests\Unit\Property;
 
 use Eris\Generators;
 use Eris\TestTrait;
-use KaririCode\AsyncPrimitives\Retry\BackoffRetryPolicy;
-use KaririCode\AsyncPrimitives\Retry\ExponentialBackoff;
-use KaririCode\AsyncPrimitives\Retry\FixedBackoff;
-use KaririCode\AsyncPrimitives\Retry\JitteredBackoff;
-use KaririCode\AsyncPrimitives\Retry\JitterMode;
-use KaririCode\AsyncPrimitives\Retry\LinearBackoff;
-use KaririCode\AsyncPrimitives\Retry\RetryConfiguration;
+use KaririCode\AsyncPrimitives\Core\Retry\BackoffRetryPolicy;
+use KaririCode\AsyncPrimitives\Core\Retry\ExponentialBackoff;
+use KaririCode\AsyncPrimitives\Core\Retry\FixedBackoff;
+use KaririCode\AsyncPrimitives\Core\Retry\JitteredBackoff;
+use KaririCode\AsyncPrimitives\Core\Retry\JitterMode;
+use KaririCode\AsyncPrimitives\Core\Retry\LinearBackoff;
+use KaririCode\AsyncPrimitives\Core\Retry\RetryConfiguration;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 

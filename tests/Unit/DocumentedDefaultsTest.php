@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace KaririCode\AsyncPrimitives\Tests\Unit;
 
-use KaririCode\AsyncPrimitives\Monitor\LatencyTracker;
-use KaririCode\AsyncPrimitives\Pool\PoolConfiguration;
-use KaririCode\AsyncPrimitives\Process\GracefulShutdown;
-use KaririCode\AsyncPrimitives\Process\WorkerRunner;
-use KaririCode\AsyncPrimitives\Retry\ExponentialBackoff;
-use KaririCode\AsyncPrimitives\Retry\FixedBackoff;
-use KaririCode\AsyncPrimitives\Retry\JitteredBackoff;
-use KaririCode\AsyncPrimitives\Retry\LinearBackoff;
-use KaririCode\AsyncPrimitives\Retry\RetryConfiguration;
-use KaririCode\AsyncPrimitives\Retry\RetryExecutor;
+use KaririCode\AsyncPrimitives\Core\Monitor\LatencyTracker;
+use KaririCode\AsyncPrimitives\Core\Pool\PoolConfiguration;
+use KaririCode\AsyncPrimitives\Core\Process\GracefulShutdown;
+use KaririCode\AsyncPrimitives\Core\Process\WorkerRunner;
+use KaririCode\AsyncPrimitives\Core\Retry\ExponentialBackoff;
+use KaririCode\AsyncPrimitives\Core\Retry\FixedBackoff;
+use KaririCode\AsyncPrimitives\Core\Retry\JitteredBackoff;
+use KaririCode\AsyncPrimitives\Core\Retry\LinearBackoff;
+use KaririCode\AsyncPrimitives\Core\Retry\RetryConfiguration;
+use KaririCode\AsyncPrimitives\Core\Retry\RetryExecutor;
 use KaririCode\AsyncPrimitives\Tests\Fixture\RecordingRuntime;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;

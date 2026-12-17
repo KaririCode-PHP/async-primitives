@@ -1,0 +1,121 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\AsyncPrimitives\Tests\Unit\Core\Retry;
+
+use KaririCode\AsyncPrimitives\Core\Retry\BackoffRetryPolicy;
+use KaririCode\AsyncPrimitives\Core\Retry\FixedBackoff;
+use KaririCode\AsyncPrimitives\Core\Retry\RetryConfiguration;
+use KaririCode\AsyncPrimitives\Core\Retry\RetryExecutor;
+use KaririCode\AsyncPrimitives\Exception\RetryFailedException;
+use KaririCode\Contract\Exception\Configuration;
+use KaririCode\Contract\Exception\ResourceExhausted;
+use KaririCode\Contract\Resilience\CallNotPermittedException;
+use KaririCode\Contract\Resilience\RetryPolicy;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\TestCase;
+
+#[CoversClass(BackoffRetryPolicy::class)]
+#[CoversClass(RetryExecutor::class)]
+#[CoversClass(RetryConfiguration::class)]
+#[CoversClass(FixedBackoff::class)]
+#[CoversClass(RetryFailedException::class)]
+final class BackoffRetryPolicyTest extends TestCase
+{
+    public function testImplementsTheContractPolicy(): void
+    {
+        self::assertInstanceOf(RetryPolicy::class, BackoffRetryPolicy::default());
+    }
+
+    public function testAttemptCountsTheCallsAlreadyMade(): void
+    {
+        $policy = new BackoffRetryPolicy(new RetryConfiguration(new FixedBackoff(10), maxAttempts: 3));
+        $error = new \RuntimeException('transient');
+
+        self::assertTrue($policy->shouldRetry($error, 1));
+        self::assertTrue($policy->shouldRetry($error, 2));
+        self::assertFalse($policy->shouldRetry($error, 3), 'three calls made: the budget is spent');
+    }
+
+    public function testANonRuntimeFamilyIsNeverRetried(): void
+    {
+        $policy = BackoffRetryPolicy::default();
+
+        self::assertFalse($policy->shouldRetry(new class ('bad setting') extends \LogicException implements Configuration {}, 1));
+    }
+
+    public function testTheDelayComesFromTheBackoff(): void
+    {
+        $policy = new BackoffRetryPolicy(new RetryConfiguration(new FixedBackoff(250)));
+
+        self::assertSame(250, $policy->delayMilliseconds(new \RuntimeException('x'), 1));
+    }
+
+    public function testARejectionThatSaysWhenToComeBackStretchesTheDelay(): void
+    {
+        $policy = new BackoffRetryPolicy(new RetryConfiguration(new FixedBackoff(250)));
+        $rejection = new class (2) extends \RuntimeException implements CallNotPermittedException {
+            public function __construct(public readonly ?int $retryAfterSeconds)
+            {
+                parent::__construct('circuit open');
+            }
+        };
+
+        self::assertTrue($policy->shouldRetry($rejection, 1), 'a breaker rejection is a Runtime failure');
+        self::assertSame(2_000, $policy->delayMilliseconds($rejection, 1));
+    }
+
+    /** ADR-011: a rate limit says when to come back, like a breaker. */
+    public function testARateLimitedFailureStretchesTheDelayToItsOwn(): void
+    {
+        $policy = new BackoffRetryPolicy(new RetryConfiguration(new FixedBackoff(250)));
+        $limited = new class ('quota') extends \RuntimeException implements ResourceExhausted {
+            public ?int $retryAfterSeconds = 3;
+        };
+        $unknown = new class ('quota') extends \RuntimeException implements ResourceExhausted {
+            public ?int $retryAfterSeconds = null;
+        };
+
+        self::assertTrue($policy->shouldRetry($limited, 1));
+        self::assertSame(3_000, $policy->delayMilliseconds($limited, 1));
+        self::assertSame(250, $policy->delayMilliseconds($unknown, 1), 'no delay of its own: the backoff alone');
+    }
+
+    public function testADelayShorterThanTheBackoffDoesNotShortenIt(): void
+    {
+        $policy = new BackoffRetryPolicy(new RetryConfiguration(new FixedBackoff(5_000)));
+        $limited = new class ('quota') extends \RuntimeException implements ResourceExhausted {
+            public ?int $retryAfterSeconds = 1;
+        };
+
+        self::assertSame(5_000, $policy->delayMilliseconds($limited, 1));
+    }
+
+    public function testTheExecutorRunsAnyContractPolicy(): void
+    {
+        $calls = 0;
+        $policy = new class implements RetryPolicy {
+            public function shouldRetry(\Throwable $error, int $attempt): bool
+            {
+                return $attempt < 2;
+            }
+
+            public function delayMilliseconds(\Throwable $error, int $attempt): int
+            {
+                return 0;
+            }
+        };
+
+        try {
+            RetryExecutor::run(static function () use (&$calls): never {
+                ++$calls;
+
+                throw new \RuntimeException('still failing');
+            }, $policy);
+        } catch (RetryFailedException $exception) {
+            self::assertSame(2, $calls);
+            self::assertSame('still failing', $exception->getPrevious()?->getMessage());
+        }
+    }
+}

@@ -6,12 +6,12 @@ namespace KaririCode\AsyncPrimitives\Tests\Unit\Property;
 
 use Eris\Generators;
 use Eris\TestTrait;
+use KaririCode\AsyncPrimitives\Core\Monitor\LatencyTracker;
+use KaririCode\AsyncPrimitives\Core\Pool\PoolConfiguration;
+use KaririCode\AsyncPrimitives\Core\Retry\FixedBackoff;
+use KaririCode\AsyncPrimitives\Core\Retry\RetryConfiguration;
+use KaririCode\AsyncPrimitives\Core\Timeout\TimeoutConfiguration;
 use KaririCode\AsyncPrimitives\Exception\InvalidConfigurationException;
-use KaririCode\AsyncPrimitives\Monitor\LatencyTracker;
-use KaririCode\AsyncPrimitives\Pool\PoolConfiguration;
-use KaririCode\AsyncPrimitives\Retry\FixedBackoff;
-use KaririCode\AsyncPrimitives\Retry\RetryConfiguration;
-use KaririCode\AsyncPrimitives\Timeout\TimeoutConfiguration;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 

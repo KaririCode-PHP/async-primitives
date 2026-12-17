@@ -6,15 +6,15 @@ namespace KaririCode\AsyncPrimitives\Integration;
 
 use KaririCode\AsyncPrimitives\Contract\MetricsCollector;
 use KaririCode\AsyncPrimitives\Contract\PoolableResource;
-use KaririCode\AsyncPrimitives\Monitor\InMemoryMetricsCollector;
-use KaririCode\AsyncPrimitives\Pool\GenericPool;
-use KaririCode\AsyncPrimitives\Pool\PoolConfiguration;
-use KaririCode\AsyncPrimitives\Retry\BackoffRetryPolicy;
-use KaririCode\AsyncPrimitives\Retry\ExponentialBackoff;
-use KaririCode\AsyncPrimitives\Retry\RetryConfiguration;
-use KaririCode\AsyncPrimitives\Retry\RetryExecutor;
-use KaririCode\AsyncPrimitives\Timeout\TimeoutConfiguration;
-use KaririCode\AsyncPrimitives\Timeout\TimeoutExecutor;
+use KaririCode\AsyncPrimitives\Core\Monitor\InMemoryMetricsCollector;
+use KaririCode\AsyncPrimitives\Core\Pool\GenericPool;
+use KaririCode\AsyncPrimitives\Core\Pool\PoolConfiguration;
+use KaririCode\AsyncPrimitives\Core\Retry\BackoffRetryPolicy;
+use KaririCode\AsyncPrimitives\Core\Retry\ExponentialBackoff;
+use KaririCode\AsyncPrimitives\Core\Retry\RetryConfiguration;
+use KaririCode\AsyncPrimitives\Core\Retry\RetryExecutor;
+use KaririCode\AsyncPrimitives\Core\Timeout\TimeoutConfiguration;
+use KaririCode\AsyncPrimitives\Core\Timeout\TimeoutExecutor;
 
 /**
  * One entry point for resilient I/O: retries with backoff, a time limit on
@@ -36,8 +36,8 @@ use KaririCode\AsyncPrimitives\Timeout\TimeoutExecutor;
  * Example:
  *
  *     use KaririCode\AsyncPrimitives\Integration\ArfaBridge;
- *     use KaririCode\AsyncPrimitives\Retry\ExponentialBackoff;
- *     use KaririCode\AsyncPrimitives\Retry\RetryConfiguration;
+ *     use KaririCode\AsyncPrimitives\Core\Retry\ExponentialBackoff;
+ *     use KaririCode\AsyncPrimitives\Core\Retry\RetryConfiguration;
  *
  *     $bridge = new ArfaBridge(new RetryConfiguration(new ExponentialBackoff(), maxAttempts: 3));
  *     $rates = $bridge->execute('rates.fetch', static fn (): array => $client->fetchRates(), timeoutSec: 2.0);
@@ -148,6 +148,6 @@ final readonly class ArfaBridge
     {
         return $maxAttempts === null
             ? $this->policy
-            : new BackoffRetryPolicy(new RetryConfiguration($this->retry->backoff, $maxAttempts, $this->retry->shouldRetry(...)));
+            : new BackoffRetryPolicy(new RetryConfiguration(backoff: $this->retry->backoff, maxAttempts: $maxAttempts, isRetriable: $this->retry->shouldRetry(...)));
     }
 }
