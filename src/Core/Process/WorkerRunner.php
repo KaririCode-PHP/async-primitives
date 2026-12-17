@@ -64,8 +64,8 @@ final class WorkerRunner
         ?GracefulShutdown $shutdown = null,
     ) {
         match (true) {
-            $sleepMs < 0 => throw InvalidConfigurationException::invalidValue('sleepMs', 'must be >= 0'),
-            $maxIterations < 0 => throw InvalidConfigurationException::invalidValue('maxIterations', 'must be >= 0 (0 means no limit)'),
+            $sleepMs < 0 => throw InvalidConfigurationException::belowMinimum('sleepMs', 0),
+            $maxIterations < 0 => throw InvalidConfigurationException::belowMinimum('maxIterations', 0),
             default => null,
         };
 

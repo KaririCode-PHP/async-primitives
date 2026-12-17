@@ -54,7 +54,7 @@ final class LatencyTracker implements \Countable
         private readonly int $reservoirSize = 1_024,
     ) {
         if ($reservoirSize < 1) {
-            throw InvalidConfigurationException::invalidValue('reservoirSize', 'must be >= 1');
+            throw InvalidConfigurationException::belowMinimum('reservoirSize', 1);
         }
     }
 

@@ -11,6 +11,7 @@ use KaririCode\AsyncPrimitives\Core\Pool\PoolStatistics;
 use KaririCode\AsyncPrimitives\Exception\PoolExhaustedException;
 use KaririCode\AsyncPrimitives\Tests\Fixture\FakeResource;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(GenericPool::class)]
@@ -32,7 +33,8 @@ final class GenericPoolTest extends TestCase
         $this->counter = 0;
     }
 
-    public function testAcquireCreatesNewResourceWhenPoolIsEmpty(): void
+    #[Test]
+    public function acquireCreatesNewResourceWhenPoolIsEmpty(): void
     {
         $pool = new GenericPool(
             factory: $this->factory(...),
@@ -46,7 +48,8 @@ final class GenericPoolTest extends TestCase
         self::assertSame(0, $pool->idleCount);
     }
 
-    public function testReleaseReturnsResourceToIdle(): void
+    #[Test]
+    public function releaseReturnsResourceToIdle(): void
     {
         $pool = new GenericPool(factory: $this->factory(...));
 
@@ -57,7 +60,8 @@ final class GenericPoolTest extends TestCase
         self::assertSame(1, $pool->idleCount);
     }
 
-    public function testAcquireReusesIdleResource(): void
+    #[Test]
+    public function acquireReusesIdleResource(): void
     {
         $pool = new GenericPool(factory: $this->factory(...));
 
@@ -71,7 +75,8 @@ final class GenericPoolTest extends TestCase
         self::assertSame(1, $pool->statistics->totalCreated);
     }
 
-    public function testAcquireResetsResourceBeforeReuse(): void
+    #[Test]
+    public function acquireResetsResourceBeforeReuse(): void
     {
         $pool = new GenericPool(factory: $this->factory(...));
 
@@ -83,7 +88,8 @@ final class GenericPoolTest extends TestCase
         self::assertSame(1, $resource->resetCount());
     }
 
-    public function testExhaustedPoolThrowsException(): void
+    #[Test]
+    public function exhaustedPoolThrowsException(): void
     {
         $pool = new GenericPool(
             factory: $this->factory(...),
@@ -97,7 +103,8 @@ final class GenericPoolTest extends TestCase
         $pool->acquire();
     }
 
-    public function testUnhealthyResourceIsDestroyedOnAcquire(): void
+    #[Test]
+    public function unhealthyResourceIsDestroyedOnAcquire(): void
     {
         $pool = new GenericPool(
             factory: $this->factory(...),
@@ -115,7 +122,8 @@ final class GenericPoolTest extends TestCase
         self::assertSame(1, $pool->statistics->healthCheckFailures);
     }
 
-    public function testWarmupCreatesMinSizeResources(): void
+    #[Test]
+    public function warmupCreatesMinSizeResources(): void
     {
         $pool = new GenericPool(
             factory: $this->factory(...),
@@ -126,7 +134,8 @@ final class GenericPoolTest extends TestCase
         self::assertSame(3, $pool->size);
     }
 
-    public function testCloseDestroysAllResources(): void
+    #[Test]
+    public function closeDestroysAllResources(): void
     {
         $pool = new GenericPool(
             factory: $this->factory(...),
@@ -140,7 +149,8 @@ final class GenericPoolTest extends TestCase
         self::assertSame(0, $pool->size);
     }
 
-    public function testDestroyRemovesSpecificResource(): void
+    #[Test]
+    public function destroyRemovesSpecificResource(): void
     {
         $pool = new GenericPool(factory: $this->factory(...));
 
@@ -151,7 +161,8 @@ final class GenericPoolTest extends TestCase
         self::assertTrue($resource->isClosed());
     }
 
-    public function testStatisticsTrackOperations(): void
+    #[Test]
+    public function statisticsTrackOperations(): void
     {
         $pool = new GenericPool(factory: $this->factory(...));
 
@@ -167,7 +178,8 @@ final class GenericPoolTest extends TestCase
         self::assertSame(1, $stats->totalDestroyed);
     }
 
-    public function testPoolStatisticsSuccessRate(): void
+    #[Test]
+    public function poolStatisticsSuccessRate(): void
     {
         $stats = new PoolStatistics();
         $stats->recordAcquisition();
@@ -177,7 +189,8 @@ final class GenericPoolTest extends TestCase
         self::assertSame(0.5, $stats->successRate);
     }
 
-    public function testPoolExhaustedExceptionContainsDetails(): void
+    #[Test]
+    public function poolExhaustedExceptionContainsDetails(): void
     {
         try {
             throw PoolExhaustedException::exhausted(maxSize: 10, activeCount: 10);

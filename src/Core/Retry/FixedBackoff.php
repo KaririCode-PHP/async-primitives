@@ -42,7 +42,7 @@ final readonly class FixedBackoff implements BackoffStrategy
         private int $delayMs = 1_000,
     ) {
         if ($delayMs < 0) {
-            throw InvalidConfigurationException::invalidValue('delayMs', 'must be >= 0');
+            throw InvalidConfigurationException::belowMinimum('delayMs', 0);
         }
 
         $this->baseDelayMs = $delayMs;

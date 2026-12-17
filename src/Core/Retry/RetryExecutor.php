@@ -39,7 +39,8 @@ use KaririCode\Contract\Resilience\RetryPolicy;
  *     $rates = $retry->execute(static fn (): array => $client->fetchRates(), maxAttempts: 4); // RetryFailedException after 4 failures
  *
  * References: ADR-004 (Contract Retry Policy); ADR-011 (retry by
- * category); kariricode/contract Resilience\RetryPolicy.
+ * category); ADR-013 (the instruction lane); kariricode/contract
+ * Resilience\RetryPolicy.
  *
  * @see https://resilience4j.readme.io/docs/retry
  *
@@ -51,7 +52,7 @@ use KaririCode\Contract\Resilience\RetryPolicy;
 final readonly class RetryExecutor implements RetryStrategy
 {
     /** @var \Closure(\Throwable): bool */
-    private \Closure $isRetriable;
+    private \Closure $retryPredicate;
 
     /**
      * @param BackoffStrategy                 $backoff     Delay strategy
@@ -61,7 +62,7 @@ final readonly class RetryExecutor implements RetryStrategy
         private BackoffStrategy $backoff,
         ?callable $isRetriable = null,
     ) {
-        $this->isRetriable = $isRetriable !== null ? $isRetriable(...) : RetryConfiguration::isTransient(...);
+        $this->retryPredicate = $isRetriable !== null ? $isRetriable(...) : RetryConfiguration::isTransient(...);
     }
 
     /**
@@ -79,7 +80,7 @@ final readonly class RetryExecutor implements RetryStrategy
     public function execute(callable $operation, int $maxAttempts = 3): mixed
     {
         return self::run($operation, new BackoffRetryPolicy(
-            new RetryConfiguration(backoff: $this->backoff, maxAttempts: $maxAttempts, isRetriable: $this->isRetriable),
+            new RetryConfiguration(backoff: $this->backoff, maxAttempts: $maxAttempts, isRetriable: $this->retryPredicate),
         ));
     }
 

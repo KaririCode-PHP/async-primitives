@@ -15,6 +15,7 @@ use KaririCode\Contract\Exception\Runtime;
 use KaririCode\Contract\Exception\Validation;
 use KaririCode\Contract\Resilience\RetryPolicy;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -28,7 +29,8 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(RetryFailedException::class)]
 final class RetryOutcomeTest extends TestCase
 {
-    public function testRetriableFailuresThatOutlastTheBudgetEndInRetryFailed(): void
+    #[Test]
+    public function retriableFailuresThatOutlastTheBudgetEndInRetryFailed(): void
     {
         $calls = 0;
         $last = null;
@@ -48,7 +50,8 @@ final class RetryOutcomeTest extends TestCase
         }
     }
 
-    public function testAFailureThatIsNotRetriableAfterRetriesPropagatesAsThrown(): void
+    #[Test]
+    public function aFailureThatIsNotRetriableAfterRetriesPropagatesAsThrown(): void
     {
         $calls = 0;
         $invalid = InvalidConfigurationException::invalidValue('region', 'must be a known region');
@@ -66,7 +69,19 @@ final class RetryOutcomeTest extends TestCase
         }
     }
 
-    public function testASingleAttemptBudgetRethrowsEvenARetriableFailure(): void
+    #[Test]
+    public function aBudgetBelowOneCallNamesItsFloor(): void
+    {
+        try {
+            new RetryConfiguration(new FixedBackoff(0), maxAttempts: 0);
+            self::fail('expected a refusal');
+        } catch (InvalidConfigurationException $refused) {
+            self::assertSame(['maxAttempts', 1], [$refused->field, $refused->minimum]);
+        }
+    }
+
+    #[Test]
+    public function aSingleAttemptBudgetRethrowsEvenARetriableFailure(): void
     {
         $failure = new \RuntimeException('timeout');
 
@@ -77,7 +92,8 @@ final class RetryOutcomeTest extends TestCase
         }
     }
 
-    public function testANegativeDelayFromAForeignPolicyIsTreatedAsNoWait(): void
+    #[Test]
+    public function aNegativeDelayFromAForeignPolicyIsTreatedAsNoWait(): void
     {
         $policy = new class implements RetryPolicy {
             public function shouldRetry(\Throwable $error, int $attempt): bool
@@ -103,7 +119,8 @@ final class RetryOutcomeTest extends TestCase
         self::assertSame('second call', $result);
     }
 
-    public function testTheExecutorPassesItsPredicateToEveryRun(): void
+    #[Test]
+    public function theExecutorPassesItsPredicateToEveryRun(): void
     {
         $seen = [];
         $executor = new RetryExecutor(new FixedBackoff(0), static function (\Throwable $e) use (&$seen): bool {
@@ -125,7 +142,8 @@ final class RetryOutcomeTest extends TestCase
         self::assertContains('failure 2', $seen);
     }
 
-    public function testTheFamilyDecidesBeforeThePhpBaseClass(): void
+    #[Test]
+    public function theFamilyDecidesBeforeThePhpBaseClass(): void
     {
         $runtimeLogic = new class ('store unavailable') extends \LogicException implements Runtime {};
         $validationRuntime = new class ('bad input') extends \RuntimeException implements Validation {};
@@ -134,7 +152,8 @@ final class RetryOutcomeTest extends TestCase
         self::assertFalse(RetryConfiguration::isTransient($validationRuntime), 'a Validation failure is not, whatever it extends');
     }
 
-    public function testTheLoopWaitsTheDelayBetweenAttempts(): void
+    #[Test]
+    public function theLoopWaitsTheDelayBetweenAttempts(): void
     {
         $calls = 0;
         $started = hrtime(true);
@@ -150,7 +169,8 @@ final class RetryOutcomeTest extends TestCase
         self::assertGreaterThanOrEqual(0.05, (hrtime(true) - $started) / 1e9);
     }
 
-    public function testThePolicyNeverAsksForANegativeWait(): void
+    #[Test]
+    public function thePolicyNeverAsksForANegativeWait(): void
     {
         $negative = new class implements BackoffStrategy {
             public int $maxDelayMs = 0;
@@ -173,7 +193,8 @@ final class RetryOutcomeTest extends TestCase
         self::assertSame(0, (new BackoffRetryPolicy(new RetryConfiguration(new FixedBackoff(0))))->delayMilliseconds($error, 1), 'no wait means 0, not 1 ms');
     }
 
-    public function testAnEngineErrorIsNeverRetriedByDefault(): void
+    #[Test]
+    public function anEngineErrorIsNeverRetriedByDefault(): void
     {
         $calls = 0;
 

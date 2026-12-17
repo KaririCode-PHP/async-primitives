@@ -9,6 +9,7 @@ use KaririCode\AsyncPrimitives\Core\Timeout\TimeoutExecutor;
 use KaririCode\AsyncPrimitives\Exception\TimeoutException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RequiresFunction;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -20,13 +21,15 @@ use PHPUnit\Framework\TestCase;
 #[RequiresFunction('pcntl_alarm')]
 final class TimeoutAlarmTest extends TestCase
 {
-    public function testAFractionalLimitIsRoundedUpToWholeSeconds(): void
+    #[Test]
+    public function aFractionalLimitIsRoundedUpToWholeSeconds(): void
     {
         self::assertSame(2, (new TimeoutExecutor())->execute(self::secondsArmed(...), 1.2));
         self::assertSame(1, (new TimeoutExecutor())->execute(self::secondsArmed(...), 0.3), 'never a 0 s alarm, which would arm nothing');
     }
 
-    public function testInsideAFiberNoAlarmIsArmed(): void
+    #[Test]
+    public function insideAFiberNoAlarmIsArmed(): void
     {
         $armed = null;
         $fiber = new \Fiber(static function () use (&$armed): void {
@@ -37,7 +40,8 @@ final class TimeoutAlarmTest extends TestCase
         self::assertSame(0, $armed, 'one process-wide alarm cannot serve concurrent fibers');
     }
 
-    public function testTheAsyncSignalSettingIsRestored(): void
+    #[Test]
+    public function theAsyncSignalSettingIsRestored(): void
     {
         $previous = pcntl_async_signals(false);
 
@@ -51,7 +55,8 @@ final class TimeoutAlarmTest extends TestCase
         }
     }
 
-    public function testAnIgnoredAlarmStaysIgnored(): void
+    #[Test]
+    public function anIgnoredAlarmStaysIgnored(): void
     {
         pcntl_signal(\SIGALRM, \SIG_IGN);
 
@@ -64,7 +69,8 @@ final class TimeoutAlarmTest extends TestCase
         }
     }
 
-    public function testAnOuterLimitThatRanOutDuringAnInnerCallStillFiresAtOnce(): void
+    #[Test]
+    public function anOuterLimitThatRanOutDuringAnInnerCallStillFiresAtOnce(): void
     {
         $executor = new TimeoutExecutor();
         $started = hrtime(true);

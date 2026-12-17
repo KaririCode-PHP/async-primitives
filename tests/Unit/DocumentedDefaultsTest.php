@@ -16,6 +16,7 @@ use KaririCode\AsyncPrimitives\Core\Retry\RetryConfiguration;
 use KaririCode\AsyncPrimitives\Core\Retry\RetryExecutor;
 use KaririCode\AsyncPrimitives\Tests\Fixture\RecordingRuntime;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -33,7 +34,8 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(WorkerRunner::class)]
 final class DocumentedDefaultsTest extends TestCase
 {
-    public function testBackoffDefaults(): void
+    #[Test]
+    public function backoffDefaults(): void
     {
         $exponential = new ExponentialBackoff(jitterFactor: 0.0);
         $linear = new LinearBackoff();
@@ -48,7 +50,8 @@ final class DocumentedDefaultsTest extends TestCase
         self::assertSame([100, 30_000], [$jittered->baseDelayMs, $jittered->maxDelayMs]);
     }
 
-    public function testRetryDefaultsAllowThreeCalls(): void
+    #[Test]
+    public function retryDefaultsAllowThreeCalls(): void
     {
         self::assertSame(3, (new RetryConfiguration(new FixedBackoff(0)))->maxAttempts);
 
@@ -65,7 +68,8 @@ final class DocumentedDefaultsTest extends TestCase
         self::assertSame(3, $calls);
     }
 
-    public function testPoolDefaults(): void
+    #[Test]
+    public function poolDefaults(): void
     {
         $config = new PoolConfiguration();
 
@@ -75,7 +79,8 @@ final class DocumentedDefaultsTest extends TestCase
         );
     }
 
-    public function testALatencyTrackerKeepsTheLast1024ObservationsByDefault(): void
+    #[Test]
+    public function aLatencyTrackerKeepsTheLast1024ObservationsByDefault(): void
     {
         $tracker = new LatencyTracker();
 
@@ -87,7 +92,8 @@ final class DocumentedDefaultsTest extends TestCase
         self::assertSame(1_025.0, $tracker->percentile(100.0));
     }
 
-    public function testAWorkerPausesOneHundredMillisecondsWithNoIterationLimitByDefault(): void
+    #[Test]
+    public function aWorkerPausesOneHundredMillisecondsWithNoIterationLimitByDefault(): void
     {
         $runtime = new RecordingRuntime();
         $runner = new WorkerRunner(runtime: $runtime, shutdown: new GracefulShutdown(null));
@@ -98,7 +104,8 @@ final class DocumentedDefaultsTest extends TestCase
         self::assertSame([100, 100, 100, 100], $runtime->sleeps, 'the given runtime pauses between ticks, not after the last');
     }
 
-    public function testAWorkerMayRunWithoutPausing(): void
+    #[Test]
+    public function aWorkerMayRunWithoutPausing(): void
     {
         $runtime = new RecordingRuntime();
         $runner = new WorkerRunner(sleepMs: 0, maxIterations: 2, runtime: $runtime, shutdown: new GracefulShutdown(null));

@@ -20,6 +20,7 @@ use KaririCode\Contract\Exception\Unauthenticated;
 use KaririCode\Contract\Exception\Validation;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(RetryConfiguration::class)]
@@ -27,7 +28,8 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(FixedBackoff::class)]
 final class TransientFailureTest extends TestCase
 {
-    public function testOnlyTheRuntimeFamilyAndForeignThrowablesAreTransient(): void
+    #[Test]
+    public function onlyTheRuntimeFamilyAndForeignThrowablesAreTransient(): void
     {
         self::assertTrue(RetryConfiguration::isTransient(new class extends \RuntimeException implements Runtime {}));
         self::assertTrue(RetryConfiguration::isTransient(new \RuntimeException('outside the contract')));
@@ -61,12 +63,14 @@ final class TransientFailureTest extends TestCase
     }
 
     #[DataProvider('failuresByCategory')]
-    public function testTheCategoryDecides(\Throwable $failure, bool $transient): void
+    #[Test]
+    public function theCategoryDecides(\Throwable $failure, bool $transient): void
     {
         self::assertSame($transient, RetryConfiguration::isTransient($failure));
     }
 
-    public function testTheDefaultExecutorDoesNotRetryAConfigurationFailure(): void
+    #[Test]
+    public function theDefaultExecutorDoesNotRetryAConfigurationFailure(): void
     {
         $attempts = 0;
 
@@ -82,7 +86,8 @@ final class TransientFailureTest extends TestCase
         self::assertSame(1, $attempts);
     }
 
-    public function testTheDefaultExecutorRetriesARuntimeFailure(): void
+    #[Test]
+    public function theDefaultExecutorRetriesARuntimeFailure(): void
     {
         $attempts = 0;
 

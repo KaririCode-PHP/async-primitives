@@ -9,6 +9,7 @@ use KaririCode\AsyncPrimitives\Core\Monitor\ThroughputCalculator;
 use KaririCode\AsyncPrimitives\Exception\InvalidConfigurationException;
 use KaririCode\AsyncPrimitives\Tests\Fixture\ManualClock;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -20,7 +21,8 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(InvalidConfigurationException::class)]
 final class WindowBoundsTest extends TestCase
 {
-    public function testALatencyWindowHoldsAtLeastOneObservation(): void
+    #[Test]
+    public function aLatencyWindowHoldsAtLeastOneObservation(): void
     {
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessage('"reservoirSize" must be >= 1.');
@@ -28,7 +30,8 @@ final class WindowBoundsTest extends TestCase
         new LatencyTracker(0);
     }
 
-    public function testAWindowOfOneKeepsTheLastObservation(): void
+    #[Test]
+    public function aWindowOfOneKeepsTheLastObservation(): void
     {
         $tracker = new LatencyTracker(1);
         $tracker->record(10.0);
@@ -37,7 +40,8 @@ final class WindowBoundsTest extends TestCase
         self::assertSame([20.0, 20.0], [$tracker->p50(), $tracker->average()]);
     }
 
-    public function testAnEvenWindowUsesEverySlot(): void
+    #[Test]
+    public function anEvenWindowUsesEverySlot(): void
     {
         $tracker = new LatencyTracker(4);
 
@@ -48,7 +52,8 @@ final class WindowBoundsTest extends TestCase
         self::assertSame(3.5, $tracker->average(), '2, 3, 4 and 5 remain');
     }
 
-    public function testTheRingBufferKeepsTheMostRecentObservations(): void
+    #[Test]
+    public function theRingBufferKeepsTheMostRecentObservations(): void
     {
         $tracker = new LatencyTracker(3);
 
@@ -62,7 +67,8 @@ final class WindowBoundsTest extends TestCase
         self::assertCount(5, $tracker, 'count() still counts every observation');
     }
 
-    public function testPercentilesFollowTheNearestRank(): void
+    #[Test]
+    public function percentilesFollowTheNearestRank(): void
     {
         $tracker = new LatencyTracker();
 
@@ -79,7 +85,8 @@ final class WindowBoundsTest extends TestCase
         self::assertSame(50.0, $tracker->percentile(250.0), 'above 100 reads the largest');
     }
 
-    public function testAThroughputWindowMustBeAPositiveFiniteSpan(): void
+    #[Test]
+    public function aThroughputWindowMustBeAPositiveFiniteSpan(): void
     {
         foreach ([0.0, -1.0, INF, NAN] as $window) {
             try {
@@ -91,7 +98,8 @@ final class WindowBoundsTest extends TestCase
         }
     }
 
-    public function testStampsLeaveTheWindowOldestFirst(): void
+    #[Test]
+    public function stampsLeaveTheWindowOldestFirst(): void
     {
         $clock = new ManualClock();
         $throughput = new ThroughputCalculator(10.0, $clock);
@@ -115,7 +123,8 @@ final class WindowBoundsTest extends TestCase
         self::assertSame(0.0, $throughput->opsPerSecond());
     }
 
-    public function testRecordingAtAHighRateKeepsOnlyTheWindow(): void
+    #[Test]
+    public function recordingAtAHighRateKeepsOnlyTheWindow(): void
     {
         $clock = new ManualClock();
         $throughput = new ThroughputCalculator(1.0, $clock);

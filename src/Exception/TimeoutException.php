@@ -11,7 +11,9 @@ use KaririCode\Exception\RuntimeException;
  * An operation went past its time limit: either it was interrupted
  * (exceeded(), $operationCompleted false), or it could not be interrupted
  * and finished late (completedLate(), $operationCompleted true, so its
- * effects happened). The context names the operation for the log.
+ * effects happened). The context names the operation for the log, as the
+ * typed `$operation`; the message states the rule and the limit only
+ * (Specification 4.8.1 §8.4; ADR-013).
  *
  * ARFA 1.3: P5 (a deadline as a typed failure). Spec V4.3.3: final, a
  * kariricode/contract DeadlineExceeded failure, the subfamily of Runtime
@@ -42,6 +44,12 @@ use KaririCode\Exception\RuntimeException;
  */
 final class TimeoutException extends RuntimeException implements DeadlineExceeded
 {
+    /** The name the caller gave the operation, or '' when it gave none. */
+    public private(set) string $operation = '';
+
+    /** How long the operation ran, when it completed late. */
+    public private(set) ?float $elapsedSeconds = null;
+
     private function __construct(AsyncCode $code, string $message, public readonly float $limitSeconds, public readonly bool $operationCompleted)
     {
         parent::__construct($code, $message);
@@ -49,17 +57,19 @@ final class TimeoutException extends RuntimeException implements DeadlineExceede
 
     public static function exceeded(float $limitSeconds, string $context = ''): self
     {
-        return new self(code: AsyncCode::TimeoutExceeded, message: sprintf('%s did not finish within %ss and was interrupted.', self::subject($context), self::seconds($limitSeconds)), limitSeconds: $limitSeconds, operationCompleted: false);
+        $exceeded = new self(code: AsyncCode::TimeoutExceeded, message: sprintf('The operation did not finish within %ss and was interrupted.', self::seconds($limitSeconds)), limitSeconds: $limitSeconds, operationCompleted: false);
+        $exceeded->operation = $context;
+
+        return $exceeded;
     }
 
     public static function completedLate(float $limitSeconds, float $elapsedSeconds, string $context = ''): self
     {
-        return new self(code: AsyncCode::CompletedLate, message: sprintf('%s finished after %.3fs, over the %ss limit; it was not interrupted.', self::subject($context), $elapsedSeconds, self::seconds($limitSeconds)), limitSeconds: $limitSeconds, operationCompleted: true);
-    }
+        $late = new self(code: AsyncCode::CompletedLate, message: sprintf('The operation finished over the %ss limit; it was not interrupted.', self::seconds($limitSeconds)), limitSeconds: $limitSeconds, operationCompleted: true);
+        $late->operation = $context;
+        $late->elapsedSeconds = $elapsedSeconds;
 
-    private static function subject(string $context): string
-    {
-        return $context === '' ? 'The operation' : 'The operation ' . self::quote($context);
+        return $late;
     }
 
     private static function seconds(float $seconds): string

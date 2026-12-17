@@ -14,6 +14,7 @@ use KaririCode\Contract\Exception\ResourceExhausted;
 use KaririCode\Contract\Resilience\CallNotPermittedException;
 use KaririCode\Contract\Resilience\RetryPolicy;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(BackoffRetryPolicy::class)]
@@ -23,12 +24,14 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(RetryFailedException::class)]
 final class BackoffRetryPolicyTest extends TestCase
 {
-    public function testImplementsTheContractPolicy(): void
+    #[Test]
+    public function implementsTheContractPolicy(): void
     {
         self::assertInstanceOf(RetryPolicy::class, BackoffRetryPolicy::default());
     }
 
-    public function testAttemptCountsTheCallsAlreadyMade(): void
+    #[Test]
+    public function attemptCountsTheCallsAlreadyMade(): void
     {
         $policy = new BackoffRetryPolicy(new RetryConfiguration(new FixedBackoff(10), maxAttempts: 3));
         $error = new \RuntimeException('transient');
@@ -38,21 +41,24 @@ final class BackoffRetryPolicyTest extends TestCase
         self::assertFalse($policy->shouldRetry($error, 3), 'three calls made: the budget is spent');
     }
 
-    public function testANonRuntimeFamilyIsNeverRetried(): void
+    #[Test]
+    public function aNonRuntimeFamilyIsNeverRetried(): void
     {
         $policy = BackoffRetryPolicy::default();
 
         self::assertFalse($policy->shouldRetry(new class ('bad setting') extends \LogicException implements Configuration {}, 1));
     }
 
-    public function testTheDelayComesFromTheBackoff(): void
+    #[Test]
+    public function theDelayComesFromTheBackoff(): void
     {
         $policy = new BackoffRetryPolicy(new RetryConfiguration(new FixedBackoff(250)));
 
         self::assertSame(250, $policy->delayMilliseconds(new \RuntimeException('x'), 1));
     }
 
-    public function testARejectionThatSaysWhenToComeBackStretchesTheDelay(): void
+    #[Test]
+    public function aRejectionThatSaysWhenToComeBackStretchesTheDelay(): void
     {
         $policy = new BackoffRetryPolicy(new RetryConfiguration(new FixedBackoff(250)));
         $rejection = new class (2) extends \RuntimeException implements CallNotPermittedException {
@@ -67,7 +73,8 @@ final class BackoffRetryPolicyTest extends TestCase
     }
 
     /** ADR-011: a rate limit says when to come back, like a breaker. */
-    public function testARateLimitedFailureStretchesTheDelayToItsOwn(): void
+    #[Test]
+    public function aRateLimitedFailureStretchesTheDelayToItsOwn(): void
     {
         $policy = new BackoffRetryPolicy(new RetryConfiguration(new FixedBackoff(250)));
         $limited = new class ('quota') extends \RuntimeException implements ResourceExhausted {
@@ -82,7 +89,8 @@ final class BackoffRetryPolicyTest extends TestCase
         self::assertSame(250, $policy->delayMilliseconds($unknown, 1), 'no delay of its own: the backoff alone');
     }
 
-    public function testADelayShorterThanTheBackoffDoesNotShortenIt(): void
+    #[Test]
+    public function aDelayShorterThanTheBackoffDoesNotShortenIt(): void
     {
         $policy = new BackoffRetryPolicy(new RetryConfiguration(new FixedBackoff(5_000)));
         $limited = new class ('quota') extends \RuntimeException implements ResourceExhausted {
@@ -92,7 +100,8 @@ final class BackoffRetryPolicyTest extends TestCase
         self::assertSame(5_000, $policy->delayMilliseconds($limited, 1));
     }
 
-    public function testTheExecutorRunsAnyContractPolicy(): void
+    #[Test]
+    public function theExecutorRunsAnyContractPolicy(): void
     {
         $calls = 0;
         $policy = new class implements RetryPolicy {

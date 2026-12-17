@@ -6,12 +6,14 @@ namespace KaririCode\AsyncPrimitives\Tests\Unit\Core\Retry;
 
 use KaririCode\AsyncPrimitives\Core\Retry\LinearBackoff;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(LinearBackoff::class)]
 final class LinearBackoffTest extends TestCase
 {
-    public function testDelayGrowsLinearly(): void
+    #[Test]
+    public function delayGrowsLinearly(): void
     {
         $backoff = new LinearBackoff(baseDelayMs: 100);
 
@@ -20,14 +22,16 @@ final class LinearBackoffTest extends TestCase
         self::assertSame(300, $backoff->calculateDelay(3));
     }
 
-    public function testDelayIsCappedAtMaximum(): void
+    #[Test]
+    public function delayIsCappedAtMaximum(): void
     {
         $backoff = new LinearBackoff(baseDelayMs: 100, maxDelayMs: 250);
 
         self::assertSame(250, $backoff->calculateDelay(5));
     }
 
-    public function testHasJitterReturnsFalse(): void
+    #[Test]
+    public function hasJitterReturnsFalse(): void
     {
         self::assertFalse((new LinearBackoff())->hasJitter());
     }

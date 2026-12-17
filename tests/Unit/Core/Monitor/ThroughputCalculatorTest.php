@@ -6,12 +6,14 @@ namespace KaririCode\AsyncPrimitives\Tests\Unit\Core\Monitor;
 
 use KaririCode\AsyncPrimitives\Core\Monitor\ThroughputCalculator;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(ThroughputCalculator::class)]
 final class ThroughputCalculatorTest extends TestCase
 {
-    public function testEmptyCalculatorReturnsZero(): void
+    #[Test]
+    public function emptyCalculatorReturnsZero(): void
     {
         $calc = new ThroughputCalculator();
 
@@ -19,7 +21,8 @@ final class ThroughputCalculatorTest extends TestCase
         self::assertSame(0, $calc->totalInWindow());
     }
 
-    public function testRecordIncrementsCount(): void
+    #[Test]
+    public function recordIncrementsCount(): void
     {
         $calc = new ThroughputCalculator(windowSeconds: 60.0);
         $calc->record();
@@ -29,7 +32,8 @@ final class ThroughputCalculatorTest extends TestCase
         self::assertSame(3, $calc->totalInWindow());
     }
 
-    public function testOpsPerSecondCalculation(): void
+    #[Test]
+    public function opsPerSecondCalculation(): void
     {
         $calc = new ThroughputCalculator(windowSeconds: 10.0);
 
@@ -41,7 +45,8 @@ final class ThroughputCalculatorTest extends TestCase
         self::assertEqualsWithDelta(5.0, $calc->opsPerSecond(), 0.5);
     }
 
-    public function testResetClearsAll(): void
+    #[Test]
+    public function resetClearsAll(): void
     {
         $calc = new ThroughputCalculator();
         $calc->record();

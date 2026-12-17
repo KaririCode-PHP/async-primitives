@@ -10,6 +10,7 @@ use KaririCode\AsyncPrimitives\Core\Promise\PromiseTimeout;
 use KaririCode\AsyncPrimitives\Core\Retry\FixedBackoff;
 use KaririCode\AsyncPrimitives\Core\Retry\RetryConfiguration;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(PromiseFallback::class)]
@@ -19,7 +20,8 @@ final class PromiseHelpersTest extends TestCase
 {
     // ── PromiseFallback ───────────────────────────────────────────
 
-    public function testFallbackReturnsPrimaryResult(): void
+    #[Test]
+    public function fallbackReturnsPrimaryResult(): void
     {
         $result = PromiseFallback::withFallbacks(
             fn() => 'primary',
@@ -29,7 +31,8 @@ final class PromiseHelpersTest extends TestCase
         self::assertSame('primary', $result);
     }
 
-    public function testFallbackUsesAlternativeOnPrimaryFailure(): void
+    #[Test]
+    public function fallbackUsesAlternativeOnPrimaryFailure(): void
     {
         $result = PromiseFallback::withFallbacks(
             fn() => throw new \RuntimeException('primary failed'),
@@ -39,7 +42,8 @@ final class PromiseHelpersTest extends TestCase
         self::assertSame('fallback-1', $result);
     }
 
-    public function testFallbackTriesMultipleAlternatives(): void
+    #[Test]
+    public function fallbackTriesMultipleAlternatives(): void
     {
         $result = PromiseFallback::withFallbacks(
             fn() => throw new \RuntimeException('1'),
@@ -52,7 +56,8 @@ final class PromiseHelpersTest extends TestCase
         self::assertSame('third-works', $result);
     }
 
-    public function testFallbackThrowsWhenAllFail(): void
+    #[Test]
+    public function fallbackThrowsWhenAllFail(): void
     {
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('All 2 operation(s) of the fallback chain failed');
@@ -65,14 +70,16 @@ final class PromiseHelpersTest extends TestCase
 
     // ── PromiseRetry ──────────────────────────────────────────────
 
-    public function testPromiseRetrySucceedsOnFirstAttempt(): void
+    #[Test]
+    public function promiseRetrySucceedsOnFirstAttempt(): void
     {
         $result = PromiseRetry::execute(fn() => 'ok', new RetryConfiguration(new FixedBackoff(1), maxAttempts: 3));
 
         self::assertSame('ok', $result);
     }
 
-    public function testPromiseRetryRetriesOnFailure(): void
+    #[Test]
+    public function promiseRetryRetriesOnFailure(): void
     {
         $count = 0;
 
@@ -91,7 +98,8 @@ final class PromiseHelpersTest extends TestCase
 
     // ── PromiseTimeout ────────────────────────────────────────────
 
-    public function testTimeoutPassesWhenOperationIsFast(): void
+    #[Test]
+    public function timeoutPassesWhenOperationIsFast(): void
     {
         $result = PromiseTimeout::withTimeout(
             fn() => 'fast',

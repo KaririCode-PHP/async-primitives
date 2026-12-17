@@ -52,7 +52,7 @@ final class ThroughputCalculator
         private readonly ClockInterface $clock = new SystemClock(),
     ) {
         if (!is_finite($windowSeconds) || $windowSeconds <= 0.0) {
-            throw InvalidConfigurationException::invalidValue('windowSeconds', 'must be a finite number above 0');
+            throw InvalidConfigurationException::notPositive('windowSeconds');
         }
 
         $this->stamps = new \SplQueue();

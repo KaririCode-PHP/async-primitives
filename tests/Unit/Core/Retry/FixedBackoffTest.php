@@ -6,12 +6,14 @@ namespace KaririCode\AsyncPrimitives\Tests\Unit\Core\Retry;
 
 use KaririCode\AsyncPrimitives\Core\Retry\FixedBackoff;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(FixedBackoff::class)]
 final class FixedBackoffTest extends TestCase
 {
-    public function testDelayIsConstantAcrossAttempts(): void
+    #[Test]
+    public function delayIsConstantAcrossAttempts(): void
     {
         $backoff = new FixedBackoff(delayMs: 500);
 
@@ -20,7 +22,8 @@ final class FixedBackoffTest extends TestCase
         self::assertSame(500, $backoff->calculateDelay(100));
     }
 
-    public function testMaxDelayEqualsBaseDelay(): void
+    #[Test]
+    public function maxDelayEqualsBaseDelay(): void
     {
         $backoff = new FixedBackoff(delayMs: 750);
 
@@ -28,7 +31,8 @@ final class FixedBackoffTest extends TestCase
         self::assertSame(750, $backoff->baseDelayMs);
     }
 
-    public function testHasJitterReturnsFalse(): void
+    #[Test]
+    public function hasJitterReturnsFalse(): void
     {
         self::assertFalse((new FixedBackoff())->hasJitter());
     }

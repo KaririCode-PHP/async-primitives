@@ -14,6 +14,7 @@ use KaririCode\AsyncPrimitives\Exception\RetryFailedException;
 use KaririCode\AsyncPrimitives\Exception\TimeoutException;
 use KaririCode\AsyncPrimitives\Integration\ArfaBridge;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -26,7 +27,8 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(WorkerRunner::class)]
 final class ArfaBridgeTimeoutTest extends TestCase
 {
-    public function testTheConfiguredLimitAppliesWhenTheCallGivesNone(): void
+    #[Test]
+    public function theConfiguredLimitAppliesWhenTheCallGivesNone(): void
     {
         $bridge = new ArfaBridge(new RetryConfiguration(new FixedBackoff(0), maxAttempts: 1), new TimeoutConfiguration(0.001, 'slow report'));
 
@@ -37,11 +39,13 @@ final class ArfaBridgeTimeoutTest extends TestCase
         }));
 
         self::assertInstanceOf(TimeoutException::class, $caught);
-        self::assertStringContainsString('"slow report"', $caught->getMessage());
+        self::assertSame('slow report', $caught->operation);
+        self::assertStringNotContainsString('slow report', $caught->getMessage(), 'the name is data, not text (ADR-013)');
         self::assertSame(1, $bridge->metrics->snapshot()->counters['report.failure'] ?? 0);
     }
 
-    public function testWithoutAConfiguredLimitNothingIsTimed(): void
+    #[Test]
+    public function withoutAConfiguredLimitNothingIsTimed(): void
     {
         $bridge = new ArfaBridge(new RetryConfiguration(new FixedBackoff(0)));
 
@@ -54,7 +58,8 @@ final class ArfaBridgeTimeoutTest extends TestCase
         self::assertSame('done', $result);
     }
 
-    public function testAPerCallLimitOverridesTheConfiguredOne(): void
+    #[Test]
+    public function aPerCallLimitOverridesTheConfiguredOne(): void
     {
         $bridge = new ArfaBridge(new RetryConfiguration(new FixedBackoff(0), maxAttempts: 1), new TimeoutConfiguration(60.0, 'nightly export'));
 
@@ -66,10 +71,11 @@ final class ArfaBridgeTimeoutTest extends TestCase
 
         self::assertInstanceOf(TimeoutException::class, $caught);
         self::assertSame(0.001, $caught->limitSeconds);
-        self::assertStringContainsString('"nightly export"', $caught->getMessage(), 'the configured executor, with its operation name');
+        self::assertSame('nightly export', $caught->operation, 'the configured executor, with its operation name');
     }
 
-    public function testAPerCallLimitWorksWithoutAConfiguredOne(): void
+    #[Test]
+    public function aPerCallLimitWorksWithoutAConfiguredOne(): void
     {
         $bridge = new ArfaBridge(new RetryConfiguration(new FixedBackoff(0), maxAttempts: 1));
 
@@ -82,7 +88,8 @@ final class ArfaBridgeTimeoutTest extends TestCase
         self::assertInstanceOf(TimeoutException::class, $caught);
     }
 
-    public function testAnAttemptBudgetGivenPerCallKeepsTheConfiguredClassification(): void
+    #[Test]
+    public function anAttemptBudgetGivenPerCallKeepsTheConfiguredClassification(): void
     {
         $bridge = new ArfaBridge(new RetryConfiguration(new FixedBackoff(0), maxAttempts: 5, isRetriable: static fn(\Throwable $e): bool => $e->getCode() === 503));
         $calls = 0;
@@ -113,7 +120,8 @@ final class ArfaBridgeTimeoutTest extends TestCase
         self::assertSame(1, $calls, 'the predicate given at construction still decides');
     }
 
-    public function testPromiseRetryCountsALateAttemptAsAFailureAndRetriesIt(): void
+    #[Test]
+    public function promiseRetryCountsALateAttemptAsAFailureAndRetriesIt(): void
     {
         $calls = 0;
         $slow = static function () use (&$calls): string {
@@ -130,12 +138,14 @@ final class ArfaBridgeTimeoutTest extends TestCase
         self::assertSame(2, $calls);
     }
 
-    public function testPromiseRetryWithALimitReturnsAResultInTime(): void
+    #[Test]
+    public function promiseRetryWithALimitReturnsAResultInTime(): void
     {
         self::assertSame('fast', PromiseRetry::execute(static fn(): string => 'fast', timeoutSec: 5.0));
     }
 
-    public function testAWorkerCannotPauseOrStopANegativeAmount(): void
+    #[Test]
+    public function aWorkerCannotPauseOrStopANegativeAmount(): void
     {
         foreach ([['sleepMs' => -1], ['maxIterations' => -1]] as $arguments) {
             try {

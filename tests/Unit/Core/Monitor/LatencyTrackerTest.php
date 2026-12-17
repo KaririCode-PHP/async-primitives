@@ -6,12 +6,14 @@ namespace KaririCode\AsyncPrimitives\Tests\Unit\Core\Monitor;
 
 use KaririCode\AsyncPrimitives\Core\Monitor\LatencyTracker;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(LatencyTracker::class)]
 final class LatencyTrackerTest extends TestCase
 {
-    public function testEmptyTrackerReturnsZero(): void
+    #[Test]
+    public function emptyTrackerReturnsZero(): void
     {
         $tracker = new LatencyTracker();
 
@@ -22,7 +24,8 @@ final class LatencyTrackerTest extends TestCase
         self::assertSame(0, $tracker->count());
     }
 
-    public function testPercentilesOnKnownDistribution(): void
+    #[Test]
+    public function percentilesOnKnownDistribution(): void
     {
         $tracker = new LatencyTracker();
 
@@ -35,7 +38,8 @@ final class LatencyTrackerTest extends TestCase
         self::assertSame(99.0, $tracker->p99());
     }
 
-    public function testAverageCalculation(): void
+    #[Test]
+    public function averageCalculation(): void
     {
         $tracker = new LatencyTracker();
         $tracker->record(10.0);
@@ -45,7 +49,8 @@ final class LatencyTrackerTest extends TestCase
         self::assertSame(20.0, $tracker->average());
     }
 
-    public function testCountTracksAllRecords(): void
+    #[Test]
+    public function countTracksAllRecords(): void
     {
         $tracker = new LatencyTracker();
         $tracker->record(1.0);
@@ -55,7 +60,8 @@ final class LatencyTrackerTest extends TestCase
         self::assertSame(3, $tracker->count());
     }
 
-    public function testReservoirEvictsOldValues(): void
+    #[Test]
+    public function reservoirEvictsOldValues(): void
     {
         $tracker = new LatencyTracker(reservoirSize: 5);
 
@@ -68,7 +74,8 @@ final class LatencyTrackerTest extends TestCase
         self::assertGreaterThanOrEqual(6.0, $tracker->p50());
     }
 
-    public function testResetClearsAllData(): void
+    #[Test]
+    public function resetClearsAllData(): void
     {
         $tracker = new LatencyTracker();
         $tracker->record(100.0);

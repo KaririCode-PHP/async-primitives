@@ -13,6 +13,7 @@ use KaririCode\AsyncPrimitives\Core\Retry\RetryConfiguration;
 use KaririCode\AsyncPrimitives\Core\Timeout\TimeoutConfiguration;
 use KaririCode\AsyncPrimitives\Exception\InvalidConfigurationException;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -32,7 +33,8 @@ final class ConfigurationPropertiesTest extends TestCase
 {
     use TestTrait;
 
-    public function testAPoolConfigurationExistsExactlyWhenItsSizesMakeSense(): void
+    #[Test]
+    public function aPoolConfigurationExistsExactlyWhenItsSizesMakeSense(): void
     {
         $this->forAll(Generators::choose(-3, 12), Generators::choose(-3, 12), Generators::choose(-5, 600))
             ->then(function (int $min, int $max, int $idle): void {
@@ -42,7 +44,8 @@ final class ConfigurationPropertiesTest extends TestCase
             });
     }
 
-    public function testARetryConfigurationAllowsAtLeastOneCall(): void
+    #[Test]
+    public function aRetryConfigurationAllowsAtLeastOneCall(): void
     {
         $this->forAll(Generators::choose(-5, 10))
             ->then(function (int $attempts): void {
@@ -50,7 +53,8 @@ final class ConfigurationPropertiesTest extends TestCase
             });
     }
 
-    public function testATimeoutIsPositive(): void
+    #[Test]
+    public function aTimeoutIsPositive(): void
     {
         $this->forAll(Generators::choose(-100, 100))
             ->then(function (int $tenths): void {
@@ -58,7 +62,8 @@ final class ConfigurationPropertiesTest extends TestCase
             });
     }
 
-    public function testPercentilesAreOrderedAndInsideTheObservedRange(): void
+    #[Test]
+    public function percentilesAreOrderedAndInsideTheObservedRange(): void
     {
         $this->forAll(Generators::seq(Generators::choose(1, 10_000)))
             ->then(function (array $samples): void {

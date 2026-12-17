@@ -46,10 +46,10 @@ final readonly class PoolConfiguration
         public bool $warmupOnCreate = false,
     ) {
         match (true) {
-            $minSize < 0 => throw InvalidConfigurationException::invalidValue('minSize', 'must be >= 0'),
-            $maxSize < 1 => throw InvalidConfigurationException::invalidValue('maxSize', 'must be >= 1'),
-            $minSize > $maxSize => throw InvalidConfigurationException::invalidValue('minSize', 'must not exceed maxSize'),
-            $maxIdleTimeSec < 0 => throw InvalidConfigurationException::invalidValue('maxIdleTimeSec', 'must be >= 0 (0 means no limit)'),
+            $minSize < 0 => throw InvalidConfigurationException::belowMinimum('minSize', 0),
+            $maxSize < 1 => throw InvalidConfigurationException::belowMinimum('maxSize', 1),
+            $minSize > $maxSize => throw InvalidConfigurationException::aboveOther('minSize', 'maxSize'),
+            $maxIdleTimeSec < 0 => throw InvalidConfigurationException::belowMinimum('maxIdleTimeSec', 0),
             default => null,
         };
     }

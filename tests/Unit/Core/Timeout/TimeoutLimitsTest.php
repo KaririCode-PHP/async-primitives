@@ -12,6 +12,7 @@ use KaririCode\AsyncPrimitives\Exception\TimeoutException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresFunction;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -35,7 +36,8 @@ final class TimeoutLimitsTest extends TestCase
     }
 
     #[DataProvider('unusableLimits')]
-    public function testTheConfigurationRefusesALimitItCannotHonour(float $seconds): void
+    #[Test]
+    public function theConfigurationRefusesALimitItCannotHonour(float $seconds): void
     {
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessage('"defaultSeconds" must be a finite number above 0.');
@@ -44,7 +46,8 @@ final class TimeoutLimitsTest extends TestCase
     }
 
     #[DataProvider('unusableLimits')]
-    public function testAPerCallLimitIsCheckedTheSameWay(float $seconds): void
+    #[Test]
+    public function aPerCallLimitIsCheckedTheSameWay(float $seconds): void
     {
         // The operation would throw a LogicException instead, had it run under the refused limit
         $this->expectException(InvalidConfigurationException::class);
@@ -54,7 +57,8 @@ final class TimeoutLimitsTest extends TestCase
     }
 
     #[DataProvider('unusableLimits')]
-    public function testPromiseTimeoutRefusesThemToo(float $seconds): void
+    #[Test]
+    public function promiseTimeoutRefusesThemToo(float $seconds): void
     {
         $this->expectException(InvalidConfigurationException::class);
 
@@ -62,7 +66,8 @@ final class TimeoutLimitsTest extends TestCase
     }
 
     #[RequiresFunction('pcntl_alarm')]
-    public function testALimitBeyondTheAlarmRangeIsHeldNotWrapped(): void
+    #[Test]
+    public function aLimitBeyondTheAlarmRangeIsHeldNotWrapped(): void
     {
         $armed = (new TimeoutExecutor())->execute(static function (): int {
             $left = pcntl_alarm(0);
@@ -76,7 +81,8 @@ final class TimeoutLimitsTest extends TestCase
     }
 
     #[RequiresFunction('pcntl_alarm')]
-    public function testPromiseTimeoutInterruptsALongOperation(): void
+    #[Test]
+    public function promiseTimeoutInterruptsALongOperation(): void
     {
         $started = hrtime(true);
 
@@ -96,7 +102,8 @@ final class TimeoutLimitsTest extends TestCase
     }
 
     #[RequiresFunction('pcntl_signal_get_handler')]
-    public function testAClosureHandlerInstalledBeforeIsRestored(): void
+    #[Test]
+    public function aClosureHandlerInstalledBeforeIsRestored(): void
     {
         $handler = static function (): void {};
         pcntl_signal(\SIGALRM, $handler);
@@ -110,7 +117,8 @@ final class TimeoutLimitsTest extends TestCase
         }
     }
 
-    public function testTheContextNamesTheOperationInTheReport(): void
+    #[Test]
+    public function theContextNamesTheOperationInTheReport(): void
     {
         $executor = new TimeoutExecutor(new TimeoutConfiguration(0.001, 'invoice render'));
         $caught = null;
@@ -127,7 +135,8 @@ final class TimeoutLimitsTest extends TestCase
         $fiber->start();
 
         self::assertInstanceOf(TimeoutException::class, $caught);
-        self::assertStringContainsString('The operation "invoice render" finished after', $caught->getMessage());
+        self::assertSame('invoice render', $caught->operation);
+        self::assertStringStartsWith('[AP_1201] The operation finished over', $caught->getMessage());
         self::assertSame(0.001, $caught->limitSeconds);
     }
 }

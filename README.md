@@ -6,6 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%201-blue)](SECURITY.md)
+[![Spec](https://img.shields.io/badge/Spec-4.8.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.8.1)
 
 Retries with backoff, resource pools, time limits, metrics and graceful worker shutdown, below the event loop.
 
@@ -228,15 +229,15 @@ carries a code from block 1000–1499 (prefix AP) of the ecosystem registry:
 | 1400 | `ProcessSignalException` (Configuration) | a signal handler could not be installed |
 | 1450 | `InvalidConfigurationException` (Configuration) | a configuration value breaks its rule |
 
-Messages start with `[AP_<code>]` and never repeat input.
+Messages start with `[AP_<code>]`, state the rule and never repeat input; what a handler needs is typed data: `$field`, `$minimum`, `$maximum` and `$other` of a configuration value, `$signal`, `$operation` and `$elapsedSeconds` of a time limit, and the attempts, sizes and limits the other failures already carried ([ADR-013](docs/adr/ADR-013-specification-4-8-1.md)).
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.6.0, ARFA 1.3 level 1 and ASVS 5.0 level 1 (`composer.json`, `extra.kariricode`). Its quality record, measured on the CI run of the revision, is [QD-V460-COMPLIANCE](docs/quality/QD-V460-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality).
+This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 1 (`composer.json`, `extra.kariricode`). Its quality record, measured on the CI run of the revision, is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality).
 
 | Standard | Declared in `composer.json` |
 |---|---|
-| KaririCode Specification | 4.6.0 |
+| KaririCode Specification | 4.8.1 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 1 |
 | Error codes | AP 1000–1499 |
@@ -246,16 +247,27 @@ The ASVS 5.0 requirements, one by one, with the tests behind them:
 
 ## Compatibility
 
-The 42 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.6 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
+The 42 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8.1 §32.3). A member to be removed is deprecated first, in a minor release, with its replacement named in its `@deprecated` tag, and goes in the next major ([ADR-013](docs/adr/ADR-013-specification-4-8-1.md) lists those of 5.1.0). Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 
 ```bash
 composer install
-kcode init          # KaririCode Devkit 1.8.0: installs the pinned toolchain into .kcode/
+kcode init          # KaririCode Devkit 1.9.0: installs the pinned toolchain into .kcode/
 composer check      # style, PHPStan (max), Psalm (1), complexity, tests, mutation
 composer security   # composer audit (runtime and toolchain), secret scan
+composer perf-cachegrind  # instruction lanes of a pool borrow and of a retried call (needs Valgrind)
 ```
+
+A pooled connection and a retried call happen for each request an
+application serves, so `composer perf-cachegrind` keeps their speed: it
+counts the instructions of the lanes in [tools/quality](tools/quality), with
+OPcache and with the JIT, and fails when one grows more than 1% over the
+baseline committed in `tools/quality/devkit-instructions.json` (KaririCode
+Specification 4.8.1 §13.4). With Devkit 1.9.0, run it with
+`opcache.file_update_protection=0` in a file of `PHP_INI_SCAN_DIR`, or the
+first lane can count about 240,000 instructions more
+([ADR-013](docs/adr/ADR-013-specification-4-8-1.md)).
 
 ## Documentation
 
@@ -274,6 +286,8 @@ composer security   # composer audit (runtime and toolchain), secret scan
 | [ADR-010](docs/adr/ADR-010-pool-lending-rules.md) | pool lending rules |
 | [ADR-011](docs/adr/ADR-011-retry-by-category.md) | retry by category |
 | [ADR-012](docs/adr/ADR-012-a-time-limit-is-a-deadline.md) | a time limit is a DeadlineExceeded |
+| [ADR-013](docs/adr/ADR-013-specification-4-8-1.md) | Specification 4.8.1: one rule per named constructor, typed data, instruction lanes |
+| [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md) | the gates of Specification 4.8.1, measured |
 | [QD-V460-COMPLIANCE](docs/quality/QD-V460-COMPLIANCE.md) | the gates of Specification 4.6.0, measured |
 | [Quality report](docs/quality/QD-V433-COMPLIANCE.md) | Spec V4.3.3 gates and deviations |
 | [Security policy](SECURITY.md) | reporting, threat model |

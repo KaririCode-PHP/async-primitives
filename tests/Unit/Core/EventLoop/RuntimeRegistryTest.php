@@ -8,46 +8,53 @@ use KaririCode\AsyncPrimitives\Contract\AsyncRuntime;
 use KaririCode\AsyncPrimitives\Core\EventLoop\NativeRuntime;
 use KaririCode\AsyncPrimitives\Core\EventLoop\RuntimeRegistry;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(RuntimeRegistry::class)]
 #[CoversClass(NativeRuntime::class)]
 final class RuntimeRegistryTest extends TestCase
 {
-    public function testFallsBackToTheNativeRuntime(): void
+    #[Test]
+    public function fallsBackToTheNativeRuntime(): void
     {
         self::assertInstanceOf(NativeRuntime::class, (new RuntimeRegistry())->detect());
     }
 
-    public function testTheFirstAvailableCandidateWins(): void
+    #[Test]
+    public function theFirstAvailableCandidateWins(): void
     {
         $registry = new RuntimeRegistry($this->runtime('absent', false), $this->runtime('custom', true), $this->runtime('later', true));
 
         self::assertSame('custom', $registry->detect()->name);
     }
 
-    public function testDetectionIsRememberedPerInstance(): void
+    #[Test]
+    public function detectionIsRememberedPerInstance(): void
     {
         $registry = new RuntimeRegistry($this->runtime('custom', true));
 
         self::assertSame($registry->detect(), $registry->detect());
     }
 
-    public function testTheFallbackIsRememberedToo(): void
+    #[Test]
+    public function theFallbackIsRememberedToo(): void
     {
         $registry = new RuntimeRegistry($this->runtime('missing', false));
 
         self::assertSame($registry->detect(), $registry->detect(), 'one NativeRuntime per registry, not one per call');
     }
 
-    public function testCandidatesMayBeNamed(): void
+    #[Test]
+    public function candidatesMayBeNamed(): void
     {
         $registry = new RuntimeRegistry(swoole: $this->runtime('swoole', false), revolt: $this->runtime('revolt', true));
 
         self::assertSame('revolt', $registry->detect()->name);
     }
 
-    public function testRegistriesDoNotShareTheirDecision(): void
+    #[Test]
+    public function registriesDoNotShareTheirDecision(): void
     {
         $custom = new RuntimeRegistry($this->runtime('custom', true));
         $plain = new RuntimeRegistry();
@@ -56,7 +63,8 @@ final class RuntimeRegistryTest extends TestCase
         self::assertSame('native', $plain->detect()->name, 'no process-wide state carries the first decision over');
     }
 
-    public function testCapabilitiesDescribeTheDetectedRuntime(): void
+    #[Test]
+    public function capabilitiesDescribeTheDetectedRuntime(): void
     {
         $capabilities = (new RuntimeRegistry())->capabilities();
 

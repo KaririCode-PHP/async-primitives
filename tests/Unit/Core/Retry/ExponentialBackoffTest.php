@@ -7,19 +7,22 @@ namespace KaririCode\AsyncPrimitives\Tests\Unit\Core\Retry;
 use KaririCode\AsyncPrimitives\Core\Retry\ExponentialBackoff;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(ExponentialBackoff::class)]
 final class ExponentialBackoffTest extends TestCase
 {
-    public function testDefaultParametersProduceExpectedFirstDelay(): void
+    #[Test]
+    public function defaultParametersProduceExpectedFirstDelay(): void
     {
         $backoff = new ExponentialBackoff(baseDelayMs: 100, jitterFactor: 0.0);
 
         self::assertSame(100, $backoff->calculateDelay(1));
     }
 
-    public function testDelayDoublesWithDefaultMultiplier(): void
+    #[Test]
+    public function delayDoublesWithDefaultMultiplier(): void
     {
         $backoff = new ExponentialBackoff(
             baseDelayMs: 100,
@@ -32,7 +35,8 @@ final class ExponentialBackoffTest extends TestCase
         self::assertSame(400, $backoff->calculateDelay(3));
     }
 
-    public function testDelayNeverExceedsMaximum(): void
+    #[Test]
+    public function delayNeverExceedsMaximum(): void
     {
         $backoff = new ExponentialBackoff(
             baseDelayMs: 1_000,
@@ -43,7 +47,8 @@ final class ExponentialBackoffTest extends TestCase
         self::assertSame(5_000, $backoff->calculateDelay(10));
     }
 
-    public function testJitterAddsRandomness(): void
+    #[Test]
+    public function jitterAddsRandomness(): void
     {
         $backoff = new ExponentialBackoff(
             baseDelayMs: 1_000,
@@ -57,24 +62,28 @@ final class ExponentialBackoffTest extends TestCase
         self::assertGreaterThan(1, count($unique));
     }
 
-    public function testHasJitterReturnsTrueWhenFactorIsPositive(): void
+    #[Test]
+    public function hasJitterReturnsTrueWhenFactorIsPositive(): void
     {
         self::assertTrue((new ExponentialBackoff(jitterFactor: 0.1))->hasJitter());
     }
 
-    public function testHasJitterReturnsFalseWhenFactorIsZero(): void
+    #[Test]
+    public function hasJitterReturnsFalseWhenFactorIsZero(): void
     {
         self::assertFalse((new ExponentialBackoff(jitterFactor: 0.0))->hasJitter());
     }
 
-    public function testGetBaseDelayReturnsConfiguredValue(): void
+    #[Test]
+    public function getBaseDelayReturnsConfiguredValue(): void
     {
         $backoff = new ExponentialBackoff(baseDelayMs: 250);
 
         self::assertSame(250, $backoff->baseDelayMs);
     }
 
-    public function testGetMaxDelayReturnsConfiguredValue(): void
+    #[Test]
+    public function getMaxDelayReturnsConfiguredValue(): void
     {
         $backoff = new ExponentialBackoff(maxDelayMs: 15_000);
 
@@ -82,7 +91,8 @@ final class ExponentialBackoffTest extends TestCase
     }
 
     #[DataProvider('multiplierProvider')]
-    public function testCustomMultiplier(float $multiplier, int $expected): void
+    #[Test]
+    public function customMultiplier(float $multiplier, int $expected): void
     {
         $backoff = new ExponentialBackoff(
             baseDelayMs: 100,

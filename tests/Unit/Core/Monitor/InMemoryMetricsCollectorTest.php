@@ -7,13 +7,15 @@ namespace KaririCode\AsyncPrimitives\Tests\Unit\Core\Monitor;
 use KaririCode\AsyncPrimitives\Core\Monitor\InMemoryMetricsCollector;
 use KaririCode\AsyncPrimitives\Core\Monitor\InMemoryMetricsSnapshot;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(InMemoryMetricsCollector::class)]
 #[CoversClass(InMemoryMetricsSnapshot::class)]
 final class InMemoryMetricsCollectorTest extends TestCase
 {
-    public function testRecordLatencyCreatesTracker(): void
+    #[Test]
+    public function recordLatencyCreatesTracker(): void
     {
         $collector = new InMemoryMetricsCollector();
         $collector->recordLatency('db.query', 12.5);
@@ -24,7 +26,8 @@ final class InMemoryMetricsCollectorTest extends TestCase
         self::assertSame(2, $tracker->count());
     }
 
-    public function testIncrementAccumulatesCounters(): void
+    #[Test]
+    public function incrementAccumulatesCounters(): void
     {
         $collector = new InMemoryMetricsCollector();
         $collector->increment('retry.attempt');
@@ -34,7 +37,8 @@ final class InMemoryMetricsCollectorTest extends TestCase
         self::assertSame(4, $snapshot->counters['retry.attempt']);
     }
 
-    public function testGaugeSetsCurrentValue(): void
+    #[Test]
+    public function gaugeSetsCurrentValue(): void
     {
         $collector = new InMemoryMetricsCollector();
         $collector->gauge('pool.size', 5);
@@ -44,7 +48,8 @@ final class InMemoryMetricsCollectorTest extends TestCase
         self::assertSame(8, $snapshot->gauges['pool.size']);
     }
 
-    public function testSnapshotCapturesTimestamp(): void
+    #[Test]
+    public function snapshotCapturesTimestamp(): void
     {
         $collector = new InMemoryMetricsCollector();
         $snapshot = $collector->snapshot();
@@ -52,7 +57,8 @@ final class InMemoryMetricsCollectorTest extends TestCase
         self::assertInstanceOf(\DateTimeImmutable::class, $snapshot->capturedAt);
     }
 
-    public function testSnapshotContainsP95Latencies(): void
+    #[Test]
+    public function snapshotContainsP95Latencies(): void
     {
         $collector = new InMemoryMetricsCollector();
 
@@ -65,7 +71,8 @@ final class InMemoryMetricsCollectorTest extends TestCase
         self::assertSame(95.0, $snapshot->latencies['api.call']);
     }
 
-    public function testResetClearsAll(): void
+    #[Test]
+    public function resetClearsAll(): void
     {
         $collector = new InMemoryMetricsCollector();
         $collector->increment('counter', 10);
@@ -79,7 +86,8 @@ final class InMemoryMetricsCollectorTest extends TestCase
         self::assertEmpty($snapshot->latencies);
     }
 
-    public function testTrackerReturnsNullForUnknownOperation(): void
+    #[Test]
+    public function trackerReturnsNullForUnknownOperation(): void
     {
         $collector = new InMemoryMetricsCollector();
 
