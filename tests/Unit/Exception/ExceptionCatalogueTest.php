@@ -149,4 +149,16 @@ final class ExceptionCatalogueTest extends TestCase
         self::assertStringNotContainsString('Injected', $timeout->getMessage(), 'the operation name is data, never text (ADR-013)');
         self::assertSame("x\r\nInjected: 1", $timeout->operation);
     }
+
+    #[Test]
+    public function aFiveZeroCallerCanStillBuildTheTwoExceptionsWithNew(): void
+    {
+        /** @psalm-suppress DeprecatedMethod the deprecated constructor is the subject of the test (ADR-014) */
+        $configuration = new InvalidConfigurationException(AsyncCode::InvalidConfiguration, 'The pool size must be positive.');
+        /** @psalm-suppress DeprecatedMethod the deprecated constructor is the subject of the test (ADR-014) */
+        $signal = new ProcessSignalException(AsyncCode::SignalRegistrationFailed, 'No handler.');
+
+        self::assertSame(['[AP_' . AsyncCode::InvalidConfiguration->value . '] The pool size must be positive.', ''], [$configuration->getMessage(), $configuration->field]);
+        self::assertSame(['[AP_' . AsyncCode::SignalRegistrationFailed->value . '] No handler.', 0], [$signal->getMessage(), $signal->signal]);
+    }
 }

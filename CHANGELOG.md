@@ -6,6 +6,23 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [5.1.1] — 2026-12-17
+
+### Added
+
+- `ExceptionShapeTest` checks that each named constructor reports the line
+  that called it (E-074).
+
+### Fixed
+
+- `new InvalidConfigurationException(...)` and
+  `new ProcessSignalException(...)`, which 5.1.0 broke by making the
+  constructors private, work again: each class declares the public
+  constructor of its `kariricode/exception` base, with
+  `@deprecated 5.1.1 Private in 6.0.0`, as Specification 4.8.1 §32.3 and
+  `kariricode/exception` ADR-006 ask (ADR-014). `$field` is empty and
+  `$signal` is 0 when that constructor built the exception.
+
 ## [5.1.0] — 2026-12-17
 
 Conformance with KaririCode Specification 4.8.1 (ADR-013). A 5.0 caller

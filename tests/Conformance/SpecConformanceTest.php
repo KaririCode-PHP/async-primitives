@@ -230,6 +230,10 @@ final class SpecConformanceTest extends TestCase
                     continue;
                 }
 
+                if ($method->isConstructor() && str_contains((string) $method->getDocComment(), '@deprecated')) {
+                    continue; // inherited public in 5.0, private in 6.0.0 (ADR-014)
+                }
+
                 self::assertTrue($method->isStatic(), $type->getName() . '::' . $method->getName() . ' is a named constructor');
                 // PHP 8.5 reports a self return type by the resolved class name.
                 self::assertContains((string) $method->getReturnType(), ['self', $type->getName()]);
@@ -303,7 +307,7 @@ final class SpecConformanceTest extends TestCase
     public function adrsFollowTheCanonicalSections(): void
     {
         $adrs = glob(self::ROOT . '/docs/adr/ADR-[0-9][0-9][0-9]-*.md') ?: [];
-        self::assertCount(13, $adrs);
+        self::assertCount(14, $adrs);
 
         foreach ($adrs as $adr) {
             preg_match_all('/^## (.+)$/m', (string) file_get_contents($adr), $sections);

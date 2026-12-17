@@ -287,6 +287,7 @@ first lane can count about 240,000 instructions more
 | [ADR-011](docs/adr/ADR-011-retry-by-category.md) | retry by category |
 | [ADR-012](docs/adr/ADR-012-a-time-limit-is-a-deadline.md) | a time limit is a DeadlineExceeded |
 | [ADR-013](docs/adr/ADR-013-specification-4-8-1.md) | Specification 4.8.1: one rule per named constructor, typed data, instruction lanes |
+| [ADR-014](docs/adr/ADR-014-inherited-constructors-stay-public.md) | the constructors two exceptions inherited stay public until 6.0.0 |
 | [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md) | the gates of Specification 4.8.1, measured |
 | [QD-V460-COMPLIANCE](docs/quality/QD-V460-COMPLIANCE.md) | the gates of Specification 4.6.0, measured |
 | [Quality report](docs/quality/QD-V433-COMPLIANCE.md) | Spec V4.3.3 gates and deviations |

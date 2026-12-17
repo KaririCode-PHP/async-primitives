@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\AsyncPrimitives\Exception;
 
 use KaririCode\Exception\ConfigurationException;
+use KaririCode\Exception\ErrorCode;
 
 /**
  * A configuration value breaks its rule: a pool whose minimum exceeds its
@@ -30,7 +31,7 @@ use KaririCode\Exception\ConfigurationException;
  *     new PoolConfiguration(minSize: 5, maxSize: 2);   // InvalidConfigurationException 1450
  *
  * References: KaririCode Spec V4.3.3 §6, §8.4; ADR-007; ADR-004 (backoff
- * bounds); ADR-009 (time limits).
+ * bounds); ADR-009 (time limits); ADR-014 (the deprecated constructor).
  *
  * @see https://github.com/KaririCode-PHP/exception/blob/main/CODE-BLOCKS.md
  *
@@ -50,15 +51,18 @@ final class InvalidConfigurationException extends ConfigurationException
     /** The parameter whose value bounds this one. */
     public private(set) ?string $other = null;
 
-    private function __construct(AsyncCode $code, string $message, string $field)
+    /**
+     * @deprecated 5.1.1 Private in 6.0.0: build it through its named constructors (Specification 4.8.1 §8.4; ADR-014).
+     */
+    public function __construct(ErrorCode $errorCode, string $message, ?\Throwable $previous = null)
     {
-        parent::__construct($code, $message);
-        $this->field = $field;
+        parent::__construct(errorCode: $errorCode, message: $message, previous: $previous);
     }
 
     public static function belowMinimum(string $field, int $minimum): self
     {
-        $invalid = new self(code: AsyncCode::InvalidConfiguration, message: sprintf('The configuration value %s must be >= %d.', self::quote($field), $minimum), field: $field);
+        $invalid = new self(errorCode: AsyncCode::InvalidConfiguration, message: sprintf('The configuration value %s must be >= %d.', self::quote($field), $minimum));
+        $invalid->field = $field;
         $invalid->minimum = $minimum;
 
         return $invalid;
@@ -66,12 +70,16 @@ final class InvalidConfigurationException extends ConfigurationException
 
     public static function notPositive(string $field): self
     {
-        return new self(code: AsyncCode::InvalidConfiguration, message: sprintf('The configuration value %s must be a finite number above 0.', self::quote($field)), field: $field);
+        $invalid = new self(errorCode: AsyncCode::InvalidConfiguration, message: sprintf('The configuration value %s must be a finite number above 0.', self::quote($field)));
+        $invalid->field = $field;
+
+        return $invalid;
     }
 
     public static function notFiniteOrBelow(string $field, float $minimum): self
     {
-        $invalid = new self(code: AsyncCode::InvalidConfiguration, message: sprintf('The configuration value %s must be a finite number >= %s.', self::quote($field), self::number($minimum)), field: $field);
+        $invalid = new self(errorCode: AsyncCode::InvalidConfiguration, message: sprintf('The configuration value %s must be a finite number >= %s.', self::quote($field), self::number($minimum)));
+        $invalid->field = $field;
         $invalid->minimum = $minimum;
 
         return $invalid;
@@ -80,10 +88,10 @@ final class InvalidConfigurationException extends ConfigurationException
     public static function outsideRange(string $field, float $minimum, float $maximum): self
     {
         $invalid = new self(
-            code: AsyncCode::InvalidConfiguration,
+            errorCode: AsyncCode::InvalidConfiguration,
             message: sprintf('The configuration value %s must be between %s and %s.', self::quote($field), self::number($minimum), self::number($maximum)),
-            field: $field,
         );
+        $invalid->field = $field;
         $invalid->minimum = $minimum;
         $invalid->maximum = $maximum;
 
@@ -92,7 +100,8 @@ final class InvalidConfigurationException extends ConfigurationException
 
     public static function belowOther(string $field, string $other): self
     {
-        $invalid = new self(code: AsyncCode::InvalidConfiguration, message: sprintf('The configuration value %s must be >= %s.', self::quote($field), self::quote($other)), field: $field);
+        $invalid = new self(errorCode: AsyncCode::InvalidConfiguration, message: sprintf('The configuration value %s must be >= %s.', self::quote($field), self::quote($other)));
+        $invalid->field = $field;
         $invalid->other = $other;
 
         return $invalid;
@@ -100,7 +109,8 @@ final class InvalidConfigurationException extends ConfigurationException
 
     public static function aboveOther(string $field, string $other): self
     {
-        $invalid = new self(code: AsyncCode::InvalidConfiguration, message: sprintf('The configuration value %s must not exceed %s.', self::quote($field), self::quote($other)), field: $field);
+        $invalid = new self(errorCode: AsyncCode::InvalidConfiguration, message: sprintf('The configuration value %s must not exceed %s.', self::quote($field), self::quote($other)));
+        $invalid->field = $field;
         $invalid->other = $other;
 
         return $invalid;
@@ -111,7 +121,10 @@ final class InvalidConfigurationException extends ConfigurationException
      */
     public static function invalidValue(string $field, string $rule): self
     {
-        return new self(code: AsyncCode::InvalidConfiguration, message: sprintf('The configuration value %s %s.', self::quote($field), $rule), field: $field);
+        $invalid = new self(errorCode: AsyncCode::InvalidConfiguration, message: sprintf('The configuration value %s %s.', self::quote($field), $rule));
+        $invalid->field = $field;
+
+        return $invalid;
     }
 
     /** A bound as the rule writes it: 1, 0.5. */

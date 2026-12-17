@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\AsyncPrimitives\Exception;
 
 use KaririCode\Exception\ConfigurationException;
+use KaririCode\Exception\ErrorCode;
 
 /**
  * A signal handler could not be installed: ext-pcntl is not loaded, or the
@@ -29,7 +30,7 @@ use KaririCode\Exception\ConfigurationException;
  *     throw ProcessSignalException::pcntlUnavailable(SIGTERM);
  *
  * References: PHP manual, pcntl_signal(); KaririCode Spec V4.3.3 §8.4;
- * ADR-007.
+ * ADR-007; ADR-014 (the deprecated constructor).
  *
  * @see https://www.php.net/manual/en/function.pcntl-signal.php
  *
@@ -37,33 +38,47 @@ use KaririCode\Exception\ConfigurationException;
  */
 final class ProcessSignalException extends ConfigurationException
 {
-    /** The number of the signal whose handler could not be installed. */
-    public private(set) int $signal;
+    /** The number of the signal whose handler could not be installed; 0 when the deprecated constructor built the exception. */
+    public private(set) int $signal = 0;
 
-    private function __construct(AsyncCode $code, string $message, int $signal)
+    /**
+     * @deprecated 5.1.1 Private in 6.0.0: build it through its named constructors (Specification 4.8.1 §8.4; ADR-014).
+     */
+    public function __construct(ErrorCode $errorCode, string $message, ?\Throwable $previous = null)
     {
-        parent::__construct($code, $message);
-        $this->signal = $signal;
+        parent::__construct(errorCode: $errorCode, message: $message, previous: $previous);
     }
 
     public static function pcntlUnavailable(int $signal): self
     {
-        return new self(code: AsyncCode::SignalRegistrationFailed, message: sprintf('The handler for signal %d could not be installed: ext-pcntl is not available.', $signal), signal: $signal);
+        $failure = new self(errorCode: AsyncCode::SignalRegistrationFailed, message: sprintf('The handler for signal %d could not be installed: ext-pcntl is not available.', $signal));
+        $failure->signal = $signal;
+
+        return $failure;
     }
 
     public static function uncatchable(int $signal): self
     {
-        return new self(code: AsyncCode::SignalRegistrationFailed, message: sprintf('The handler for signal %d could not be installed: SIGKILL and SIGSTOP cannot be caught.', $signal), signal: $signal);
+        $failure = new self(errorCode: AsyncCode::SignalRegistrationFailed, message: sprintf('The handler for signal %d could not be installed: SIGKILL and SIGSTOP cannot be caught.', $signal));
+        $failure->signal = $signal;
+
+        return $failure;
     }
 
     public static function notASignal(int $signal): self
     {
-        return new self(code: AsyncCode::SignalRegistrationFailed, message: sprintf('The handler for signal %d could not be installed: it is not a signal number on this platform.', $signal), signal: $signal);
+        $failure = new self(errorCode: AsyncCode::SignalRegistrationFailed, message: sprintf('The handler for signal %d could not be installed: it is not a signal number on this platform.', $signal));
+        $failure->signal = $signal;
+
+        return $failure;
     }
 
     public static function refused(int $signal): self
     {
-        return new self(code: AsyncCode::SignalRegistrationFailed, message: sprintf('The handler for signal %d could not be installed: pcntl_signal() refused it.', $signal), signal: $signal);
+        $failure = new self(errorCode: AsyncCode::SignalRegistrationFailed, message: sprintf('The handler for signal %d could not be installed: pcntl_signal() refused it.', $signal));
+        $failure->signal = $signal;
+
+        return $failure;
     }
 
     /**
@@ -73,6 +88,9 @@ final class ProcessSignalException extends ConfigurationException
     {
         $suffix = $reason === '' ? '.' : ': ' . self::quote($reason) . '.';
 
-        return new self(code: AsyncCode::SignalRegistrationFailed, message: sprintf('The handler for signal %d could not be installed', $signal) . $suffix, signal: $signal);
+        $failure = new self(errorCode: AsyncCode::SignalRegistrationFailed, message: sprintf('The handler for signal %d could not be installed', $signal) . $suffix);
+        $failure->signal = $signal;
+
+        return $failure;
     }
 }
