@@ -65,7 +65,7 @@
             "error-code-range": "AP 1000–1499"
         },
         "branch-alias": {
-            "dev-main": "4.x-dev"
+            "dev-main": "5.x-dev"
         }
     },
     "scripts": {
