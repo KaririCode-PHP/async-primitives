@@ -6,6 +6,14 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Adopt admitted KaririCode DevKit 1.14.0 and its first-party cognitive
+  complexity rule (Specification 4.10.1, E-099), retaining the method ceiling
+  of 15, Eris property testing, remaining locked tools and quality controls.
+- Verify both CI installers against their pinned signed tag, source commit,
+  PHAR digest and attestation.
+
 ## [5.1.1] — 2026-12-17
 
 ### Added

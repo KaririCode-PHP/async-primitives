@@ -251,9 +251,15 @@ The 42 public types tagged `@api` are covered: within 5.x, a release does not re
 
 ## Development
 
+Use the [admitted DevKit 1.14.0 release](https://github.com/KaririCode-PHP/devkit/releases/tag/v1.14.0);
+verify its signed tag, provenance, SHA-256 and attestation before installation.
+It embeds Specification 4.10.1 and its first-party E-099 cognitive rule,
+without changing the method ceiling. The historical component declaration
+remains unchanged pending independent admission.
+
 ```bash
 composer install
-kcode init          # KaririCode Devkit 1.9.0: installs the pinned toolchain into .kcode/
+kcode init          # KaririCode DevKit 1.14.0: installs the pinned toolchain into .kcode/
 composer check      # style, PHPStan (max), Psalm (1), complexity, tests, mutation
 composer security   # composer audit (runtime and toolchain), secret scan
 composer perf-cachegrind  # instruction lanes of a pool borrow and of a retried call (needs Valgrind)
@@ -264,7 +270,7 @@ application serves, so `composer perf-cachegrind` keeps their speed: it
 counts the instructions of the lanes in [tools/quality](tools/quality), with
 OPcache and with the JIT, and fails when one grows more than 1% over the
 baseline committed in `tools/quality/devkit-instructions.json` (KaririCode
-Specification 4.8.1 §13.4). With Devkit 1.9.0, run it with
+Specification 4.8.1 §13.4). For the original DevKit 1.9.0 baseline, it was run with
 `opcache.file_update_protection=0` in a file of `PHP_INI_SCAN_DIR`, or the
 first lane can count about 240,000 instructions more
 ([ADR-013](docs/adr/ADR-013-specification-4-8-1.md)).
