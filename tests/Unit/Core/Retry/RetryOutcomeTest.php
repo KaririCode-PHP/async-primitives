@@ -86,7 +86,7 @@ final class RetryOutcomeTest extends TestCase
         $failure = new \RuntimeException('timeout');
 
         try {
-            RetryExecutor::run(static fn(): never => throw $failure, new BackoffRetryPolicy(new RetryConfiguration(new FixedBackoff(0), maxAttempts: 1)));
+            (new RetryExecutor(new FixedBackoff(0)))->execute(static fn(): never => throw $failure, maxAttempts: 1);
         } catch (\RuntimeException $e) {
             self::assertSame($failure, $e, 'nothing was retried, so there is nothing to summarise');
         }

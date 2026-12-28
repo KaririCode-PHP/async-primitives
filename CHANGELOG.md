@@ -21,8 +21,11 @@ follows [Semantic Versioning](https://semver.org/).
 - Verify both CI installers against their pinned signed tag, source commit,
   PHAR digest and attestation.
 
+
 ### Documentation
 
+- `RetryExecutor` and `RetryStrategy` state that a budget of one attempt
+  rethrows every failure as it was thrown.
 - The README opens with what the library is for, its use cases and its feature
   families (Specification 4.11.0 §17.2, E-101).
 

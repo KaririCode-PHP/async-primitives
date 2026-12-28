@@ -171,7 +171,8 @@ a PSR-11 container exception, engine errors such as `TypeError`, and
 What the caller receives: a failure that is not retried propagates as it
 was thrown, so an HTTP edge still maps its family; a retriable failure that
 outlasts the attempts ends in `RetryFailedException` (1000), with the last
-failure as `getPrevious()`. The waits block the process (`usleep()`).
+failure as `getPrevious()`. With `maxAttempts: 1` nothing is retried, so every
+failure propagates as it was thrown. The waits block the process (`usleep()`).
 
 `BackoffRetryPolicy` implements `KaririCode\Contract\Resilience\RetryPolicy`,
 and `RetryExecutor::run()` drives any implementation of that port. A

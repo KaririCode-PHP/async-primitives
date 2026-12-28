@@ -61,8 +61,9 @@ interface RetryStrategy
      * @return TResult Operation result on success
      *
      * @throws \KaririCode\AsyncPrimitives\Exception\RetryFailedException
-     *     When retriable failures use up the attempts; a failure that is not
-     *     worth retrying propagates unchanged
+     *     When retriable failures use up two attempts or more; a failure that
+     *     is not worth retrying, and any failure when $maxAttempts is 1,
+     *     propagates unchanged
      */
     public function execute(callable $operation, int $maxAttempts = 3): mixed;
 }

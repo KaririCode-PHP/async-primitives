@@ -18,8 +18,9 @@ use KaririCode\Contract\Resilience\RetryPolicy;
  *
  * A failure that is not worth retrying (a Validation failure, a TypeError)
  * propagates as it was thrown, so an edge still maps its family; a retriable
- * failure that outlasts the budget ends in RetryFailedException (1000),
- * whose previous is the last failure.
+ * failure that outlasts the retries ends in RetryFailedException (1000),
+ * whose previous is the last failure. With maxAttempts 1 nothing is retried,
+ * so a retriable failure propagates as it was thrown too.
  *
  * Preconditions: the operation may run more than once without harm, also after a
  * time limit; maxAttempts is at least 1 (InvalidConfigurationException
@@ -105,9 +106,10 @@ final readonly class RetryExecutor implements RetryStrategy
      *
      * @return TResult
      *
-     * @throws RetryFailedException when retriable failures use up the policy's budget; the last
-     *                              one is its previous. A failure the policy never retries is
-     *                              rethrown as it was thrown, so its family survives.
+     * @throws RetryFailedException when retriable failures use up a budget of two calls or more;
+     *                              the last one is its previous. A failure the policy does not
+     *                              retry after a first call, which is every failure when the
+     *                              budget is one call, is rethrown as it was thrown.
      */
     public static function run(callable $operation, RetryPolicy $policy): mixed
     {
