@@ -36,8 +36,8 @@ use KaririCode\AsyncPrimitives\Contract\AsyncRuntime;
  * assert($runtime->name === 'native' && !$runtime->supportsCoroutines());
  * ```
  *
- * References: ADR-003 (Position in the dependency graph); PHP manual,
- * time_nanosleep().
+ * References: ADR-003 (Position in the dependency graph); ADR-004 (Contract
+ * Retry Policy); PHP manual, time_nanosleep().
  *
  * @see https://www.php.net/manual/en/function.time-nanosleep.php
  *
