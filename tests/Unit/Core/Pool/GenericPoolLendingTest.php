@@ -388,10 +388,10 @@ final class GenericPoolLendingTest extends TestCase
         $fiber->start();
         self::assertTrue($fiber->isSuspended());
 
-        unset($fiber);
+        unset($fiber, $resource);
 
-        self::assertNotSame($resource, $pool->acquire(), 'the room is free again');
-        self::assertSame(1, $pool->size);
+        $pool->acquire();
+        self::assertSame([2, 1], [$this->created, $pool->size], 'the room is free again');
     }
 
     #[Test]

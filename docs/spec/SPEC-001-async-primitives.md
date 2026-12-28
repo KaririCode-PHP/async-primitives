@@ -99,8 +99,9 @@ number ≥ 1 and a jitter factor outside [0, 1] (1450).
   one. Otherwise create one while fewer than `maxSize` are open; otherwise
   `PoolExhaustedException` (1100). It never waits. A resource being opened,
   checked, reset or closed counts as open, also while that call suspends a
-  fiber. When the checker itself throws, or the fiber is abandoned inside one
-  of those calls, the resource is closed and its room is free again.
+  fiber. When the checker itself throws, the resource is closed. When the fiber
+  is abandoned inside one of those calls, the room is free again once nothing
+  refers to the resource.
 - `release()`: only for a resource on loan (tracked by `spl_object_id()`);
   `reset()`, then idle with the current time; closed instead when `reset()`
   throws.

@@ -86,8 +86,16 @@ final class GenericPool implements Pool
     /** @var array<int, TResource> Resources on loan, keyed by spl_object_id() */
     private array $active = [];
 
-    /** Resources open or being opened, in any state: idle, on loan, or inside a check, a reset or a close */
-    private int $open = 0;
+    /**
+     * Open resources in any state: idle, on loan, or inside a check, a reset or a close. Weak, so the
+     * place of one that was lost with an abandoned fiber is free again without a finally on each borrow.
+     *
+     * @var \WeakMap<object, mixed> Each open resource, with true
+     */
+    private \WeakMap $open;
+
+    /** Factory calls that have not returned yet */
+    private int $opening = 0;
 
     private readonly HealthChecker $healthChecker;
 
@@ -103,6 +111,7 @@ final class GenericPool implements Pool
         private readonly ClockInterface $clock = new SystemClock(),
     ) {
         $this->idle = new \SplQueue();
+        $this->open = new \WeakMap();
         $this->healthChecker = $healthChecker ?? new DefaultHealthChecker();
         $this->statistics = new PoolStatistics();
 
@@ -119,23 +128,20 @@ final class GenericPool implements Pool
         while (!$this->idle->isEmpty()) {
             [$resource, $idleSince] = $this->idle->dequeue();
 
-            $usable = false;
-
             try {
-                $usable = $this->usable($resource, $idleSince);
-            } finally {
-                // Not in a catch, here and below: a suspended fiber that is abandoned only runs its finally blocks
-                if (!$usable) {
-                    $this->destroyResource($resource);
+                if ($this->usable($resource, $idleSince)) {
+                    return $this->lend($resource);
                 }
+            } catch (\Throwable $failure) {
+                $this->destroyResource($resource);
+
+                throw $failure;
             }
 
-            if ($usable) {
-                return $this->lend($resource);
-            }
+            $this->destroyResource($resource);
         }
 
-        if ($this->open < $this->config->maxSize) {
+        if ($this->open->count() + $this->opening < $this->config->maxSize) {
             return $this->lend($this->createResource());
         }
 
@@ -153,22 +159,15 @@ final class GenericPool implements Pool
 
         $this->statistics->recordRelease();
 
-        $clean = false;
-
         try {
             $resource->reset();
-            $clean = true;
         } catch (\Throwable) {
-            // The resource is closed below
-        } finally {
-            if (!$clean) {
-                $this->destroyResource($resource);
-            }
+            $this->destroyResource($resource);
+
+            return;
         }
 
-        if ($clean) {
-            $this->idle->enqueue([$resource, $this->now()]);
-        }
+        $this->idle->enqueue([$resource, $this->now()]);
     }
 
     #[\Override]
@@ -259,15 +258,14 @@ final class GenericPool implements Pool
     /** @return TResource */
     private function createResource(): PoolableResource
     {
-        $resource = null;
-        ++$this->open;
+        ++$this->opening;
 
         try {
             $resource = ($this->factory)();
+            $this->open[$resource] = true;
         } finally {
-            if ($resource === null) {
-                --$this->open;
-            }
+            // Not in a catch: a suspended fiber that is abandoned only runs its finally blocks
+            --$this->opening;
         }
 
         // Counted after the call: a factory that throws created nothing
@@ -285,7 +283,7 @@ final class GenericPool implements Pool
         } catch (\Throwable) {
             // Best-effort cleanup; resource is being discarded
         } finally {
-            --$this->open;
+            unset($this->open[$resource]);
         }
     }
 
