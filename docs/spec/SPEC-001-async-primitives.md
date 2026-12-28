@@ -1,6 +1,6 @@
 # SPEC-001 — kariricode/async-primitives Architecture
 
-**Version:** 4.1.0 · **Spec:** KaririCode V4.3.3 · **ARFA:** 1.3, level 1 · **ASVS:** 5.0, level 1
+**Version:** 5.1.3 · **Spec:** KaririCode V4.11.0 · **ARFA:** 1.3, level 1 · **ASVS:** 5.0, level 1
 **Date:** 2026-11-27 (first written 2026-03-01)
 
 ## 1. Scope

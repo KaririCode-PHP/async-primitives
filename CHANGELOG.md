@@ -6,6 +6,8 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [5.1.3] — 2026-12-28
+
 ### Fixed
 
 - A retry wait or `NativeRuntime::sleep()` above 71 minutes lasts as long as asked.
@@ -24,11 +26,14 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- Development only: KaririCode DevKit 1.14.0 with its own cognitive complexity
+- Development only: KaririCode DevKit 1.15.0 with its own cognitive complexity
   rule (Specification 4.10.1, E-099), at most 15 per method; CI checks the signed
   tag, the digest and the attestation of the tool.
 - The tests of the security controls form the `fail-closed` group, which
   `composer security` runs.
+- The package declares KaririCode Specification 4.11.0 (`extra.kariricode.spec`), and its quality
+  record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md). CI runs the gates with
+  KaririCode DevKit 1.15.0, pinned by version and SHA-256.
 
 ### Documentation
 
@@ -287,5 +292,12 @@ Delivered as tarballs and never published:
   helpers, metrics, runtime detection and process signals extracted from
   kariricode/async, kariricode/queue and kariricode/eventloop.
 
-[Unreleased]: https://github.com/KaririCode-PHP/async-primitives/compare/v4.1.0...HEAD
+[Unreleased]: https://github.com/KaririCode-PHP/async-primitives/compare/v5.1.3...HEAD
+[5.1.3]: https://github.com/KaririCode-PHP/async-primitives/compare/v5.1.2...v5.1.3
+[5.1.2]: https://github.com/KaririCode-PHP/async-primitives/compare/v5.1.1...v5.1.2
+[5.1.1]: https://github.com/KaririCode-PHP/async-primitives/compare/v5.1.0...v5.1.1
+[5.1.0]: https://github.com/KaririCode-PHP/async-primitives/compare/v5.0.0...v5.1.0
+[5.0.0]: https://github.com/KaririCode-PHP/async-primitives/compare/v4.3.0...v5.0.0
+[4.3.0]: https://github.com/KaririCode-PHP/async-primitives/compare/v4.2.0...v4.3.0
+[4.2.0]: https://github.com/KaririCode-PHP/async-primitives/compare/v4.1.0...v4.2.0
 [4.1.0]: https://github.com/KaririCode-PHP/async-primitives/releases/tag/v4.1.0
