@@ -228,9 +228,11 @@ final class GenericPool implements Pool
     /** @return TResource */
     private function createResource(): PoolableResource
     {
+        $resource = ($this->factory)();
+        // Counted after the call: a factory that throws created nothing
         $this->statistics->recordCreation();
 
-        return ($this->factory)();
+        return $resource;
     }
 
     private function destroyResource(PoolableResource $resource): void

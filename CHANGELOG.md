@@ -10,6 +10,8 @@ follows [Semantic Versioning](https://semver.org/).
 
 - Permit the released KaririCode Exception 3.x alongside the existing 2.x
   range; keep the 5.x public API and its historical deprecations unchanged.
+- `GenericPool` counts a resource in `$statistics->totalCreated` only after the
+  factory returned it; a factory that throws no longer counts.
 
 ### Changed
 

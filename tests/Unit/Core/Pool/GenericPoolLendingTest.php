@@ -261,6 +261,29 @@ final class GenericPoolLendingTest extends TestCase
     }
 
     #[Test]
+    public function aFactoryThatThrowsCreatesNothingAndLeavesItsRoom(): void
+    {
+        $down = true;
+        $pool = new GenericPool(function () use (&$down): FakeResource {
+            return $down ? throw new \RuntimeException('connection refused') : $this->factory();
+        }, new PoolConfiguration(minSize: 0, maxSize: 1));
+
+        try {
+            $pool->acquire();
+            self::fail('the factory failed');
+        } catch (\RuntimeException $failure) {
+            self::assertSame('connection refused', $failure->getMessage(), 'the failure of the factory reaches the borrower');
+        }
+
+        self::assertSame([0, 0], [$pool->statistics->totalCreated, $pool->size]);
+
+        $down = false;
+        $pool->acquire();
+
+        self::assertSame([1, 1], [$pool->statistics->totalCreated, $pool->size]);
+    }
+
+    #[Test]
     public function aPoolWithNoAcquisitionsHasAFullSuccessRate(): void
     {
         self::assertSame(1.0, (new PoolStatistics())->successRate);
