@@ -6,6 +6,7 @@ namespace KaririCode\AsyncPrimitives\Core\Retry;
 
 use KaririCode\AsyncPrimitives\Contract\BackoffStrategy;
 use KaririCode\AsyncPrimitives\Contract\RetryStrategy;
+use KaririCode\AsyncPrimitives\Core\EventLoop\NativeRuntime;
 use KaririCode\AsyncPrimitives\Exception\RetryFailedException;
 use KaririCode\Contract\Resilience\RetryPolicy;
 
@@ -31,7 +32,7 @@ use KaririCode\Contract\Resilience\RetryPolicy;
  * concurrent callers unless the backoff is decorrelated jitter.
  *
  * Side effects: runs the operation repeatedly and blocks between attempts
- * with usleep(); under an event loop, wait on a timer instead.
+ * through NativeRuntime::sleep(); under an event loop, wait on a timer instead.
  *
  * Example:
  *
@@ -123,7 +124,7 @@ final readonly class RetryExecutor implements RetryStrategy
                 }
 
                 // Blocks this process; under an event loop wait on a timer instead
-                usleep(max(0, $policy->delayMilliseconds($error, $attempt)) * 1_000);
+                (new NativeRuntime())->sleep($policy->delayMilliseconds($error, $attempt));
             }
         }
     }

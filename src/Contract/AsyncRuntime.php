@@ -47,7 +47,7 @@ namespace KaririCode\AsyncPrimitives\Contract;
  * ```
  *
  * References: ADR-003 (the runtime contract sits below the event loop);
- * PHP manual, usleep() and Fibers.
+ * PHP manual, time_nanosleep() and Fibers.
  *
  * @see https://www.php.net/manual/en/language.fibers.php
  *

@@ -172,7 +172,7 @@ What the caller receives: a failure that is not retried propagates as it
 was thrown, so an HTTP edge still maps its family; a retriable failure that
 outlasts the attempts ends in `RetryFailedException` (1000), with the last
 failure as `getPrevious()`. With `maxAttempts: 1` nothing is retried, so every
-failure propagates as it was thrown. The waits block the process (`usleep()`).
+failure propagates as it was thrown. The waits block the process.
 
 `BackoffRetryPolicy` implements `KaririCode\Contract\Resilience\RetryPolicy`,
 and `RetryExecutor::run()` drives any implementation of that port. A
@@ -360,7 +360,8 @@ $bridge->metrics->snapshot()->counters; // ['rates.fetch.success' => 1]
 - Timeouts interrupt only with ext-pcntl, outside a fiber, and in whole seconds (a 0.3 s limit fires after 1 s). Without pcntl, or inside a fiber, an operation that returns late fails with `completedLate()` (1201) after its effects have happened ([ADR-009](docs/adr/ADR-009-timeouts.md)).
 - A time limit, 1200 or 1201, counts as retriable by default, in `RetryExecutor`, `PromiseRetry` and `ArfaBridge` alike: an operation that already took effect runs again, up to the attempt budget. Pass a rule that refuses `TimeoutException` for work that must not repeat ([Time limits](#time-limits), [ADR-012](docs/adr/ADR-012-a-time-limit-is-a-deadline.md)).
 - The alarm acts between PHP instructions: a single long call inside an extension ends before the exception is thrown. The failure is then 1200 with `operationCompleted` false, although the call did its work ([ADR-009](docs/adr/ADR-009-timeouts.md)).
-- Retry waits block the process (`usleep()`); under an event loop, wait on a timer instead ([ADR-004](docs/adr/ADR-004-contract-retry-policy.md)).
+- Retry waits block the process for as long as the failure asks with `retryAfterSeconds`, even for hours; refuse such a failure with `isRetriable:` and schedule the work for later. Under an event loop, wait on a timer instead ([ADR-004](docs/adr/ADR-004-contract-retry-policy.md)).
+- A time limit inside another one replaces the outer alarm while it runs, and leaves the outer one at least a second afterwards: an outer limit of 1 s around an inner limit of 5 s interrupts after 5 s, and many short limited calls in a row can keep the outer limit from interrupting at all. The outer call then ends in `completedLate()` (1201).
 - A pool and the in-memory metrics belong to one PHP process: nothing is shared between workers, and under PHP-FPM they last one request.
 - A full pool fails at once; `acquire()` never waits for a resource to come back ([ADR-010](docs/adr/ADR-010-pool-lending-rules.md)).
 - Without `ext-pcntl`, `WorkerRunner` does not see SIGTERM or SIGINT; it stops through `requestShutdown()`, a `false` result or the iteration limit.

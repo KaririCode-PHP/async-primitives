@@ -83,7 +83,7 @@ final readonly class BackoffRetryPolicy implements RetryPolicy
         $retryAfterSeconds = Failure::of($error)->retryAfterSeconds;
 
         if ($retryAfterSeconds !== null) {
-            $delay = max($delay, $retryAfterSeconds * 1_000);
+            $delay = max($delay, min($retryAfterSeconds, intdiv(\PHP_INT_MAX, 1_000)) * 1_000);
         }
 
         return max(0, $delay);
