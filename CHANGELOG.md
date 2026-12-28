@@ -6,6 +6,11 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Permit the released KaririCode Exception 3.x alongside the existing 2.x
+  range; keep the 5.x public API and its historical deprecations unchanged.
+
 ### Changed
 
 - Adopt admitted KaririCode DevKit 1.14.0 and its first-party cognitive

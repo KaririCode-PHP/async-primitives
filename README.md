@@ -47,6 +47,28 @@ composer require kariricode/async-primitives
 
 ### Retries
 
+Try a deterministic retry first, without networking or delays:
+
+```php
+use KaririCode\AsyncPrimitives\Core\Retry\FixedBackoff;
+use KaririCode\AsyncPrimitives\Core\Retry\RetryExecutor;
+
+$attempts = 0;
+$retry = new RetryExecutor(new FixedBackoff(0));
+$result = $retry->execute(static function () use (&$attempts): string {
+    if (++$attempts === 1) {
+        throw new \RuntimeException('Temporary failure');
+    }
+
+    return 'order-ready';
+}, maxAttempts: 2);
+
+assert($result === 'order-ready' && $attempts === 2);
+```
+
+Retry side-effecting operations only if their effects are independently
+known or the operation is safely idempotent.
+
 ```php
 // illustrative — $client is your HTTP client
 use KaririCode\AsyncPrimitives\Core\Retry\ExponentialBackoff;
@@ -246,6 +268,11 @@ The ASVS 5.0 requirements, one by one, with the tests behind them:
 [SECURITY.md](SECURITY.md#asvs-50-requirement-map).
 
 ## Compatibility
+
+The runtime supports Exception 2.1+ within 2.x and Exception 3.x. Its own
+exception families, constructors and codes retain their 5.x compatibility
+contract; the scheduled 6.0 cleanup remains a separate change. See the
+[dependency compatibility evidence](docs/quality/EXCEPTION-3-COMPATIBILITY.md).
 
 The 42 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8.1 §32.3). A member to be removed is deprecated first, in a minor release, with its replacement named in its `@deprecated` tag, and goes in the next major ([ADR-013](docs/adr/ADR-013-specification-4-8-1.md) lists those of 5.1.0). Message texts, performance and cache or serialized formats are not part of the promise.
 
