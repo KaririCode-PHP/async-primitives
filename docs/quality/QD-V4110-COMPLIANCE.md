@@ -1,10 +1,10 @@
 # QD-V4110-COMPLIANCE: kariricode/async-primitives
 
-Quality record of version 5.1.3 against KaririCode Specification 4.11.0 (§29.4).
-The gates ran on 2026-12-28 on revision [`5925b9025`](https://github.com/KaririCode-PHP/async-primitives/commit/5925b902599bcecaec40460cb1d5d637998abce1),
+Quality record of version 5.2.0 against KaririCode Specification 4.11.0 (§29.4).
+The gates ran on 2026-12-28 on revision [`2ef6a7d93`](https://github.com/KaririCode-PHP/async-primitives/commit/2ef6a7d9396aa77e2be887764af771141f19ebcf),
 with PHP 8.4.29, the official KaririCode DevKit 1.15.0 (`kcode.phar`, SHA-256
 `27d68088e0d467b7c1f2a3349dab10608198415d88ef086192c7b56169a1bc9a`) and the tools locked in `devkit.lock`.
-The next commit adds these results and changes nothing else.
+The commits after it add these results and corrections of documents, and change nothing else.
 
 - **Status: PASS** (G1, G4 and G5)
 
@@ -22,8 +22,8 @@ in this file: the GitHub release carries its evidence.
 | Complexity | `composer complexity` | budgets of §13, cognitive complexity included | 155 methods within the budgets, 0 accepted | pass |
 | Algorithmic cost | `composer perf-audit` | no finding outside the baseline (§13.3) | 42 files, 0 findings, 0 accepted | pass |
 | Instruction counts | `composer perf-cachegrind` | each lane within 1% of its baseline (§13.4) | async-pool: 11,121,085 opcache (-2.19%), 8,455,399 jit (-1.55%); async-retry: 4,377,092 opcache (-3.55%), 3,677,416 jit (-3.21%) instructions per steady pass | pass |
-| Unit tests | `composer test` | every suite passes; no failure, warning, deprecation or risky test | 767 tests, 6,326 assertions | pass |
-| Coverage | `kcode test --coverage` | §19.5: 90% of the domain, 80% overall | lines: 99.27% (408 of 411), domain 99.07% (321 of 324); branches: 94.15% (402 of 427), domain 93.39% (353 of 378) | pass |
+| Unit tests | `composer test` | every suite passes; no failure, warning, deprecation or risky test | 767 tests, 6,298 assertions | pass |
+| Coverage | `kcode test --coverage` | §19.5: 90% of the domain, 80% overall | lines: 99.27% (408 of 411), domain 99.07% (321 of 324); branches: 93.49% (402 of 430), domain 92.65% (353 of 381) (a lower bound: 1 test that Xdebug cannot follow in a useful time left out of the branch count) | pass |
 | Mutation | `composer mutation` | MSI and covered-code MSI at least 80% (§19.4) | covered-code MSI 93%, 627 mutants, 38 not detected | pass |
 | Conformance | `composer test-conformance` | the rules of §29.2 pass | 485 tests, 1,477 assertions, part of the suite above | pass |
 | Type coverage | `composer psalm` | error level 1, no error, no baseline | no error | pass |
@@ -33,20 +33,23 @@ in this file: the GitHub release carries its evidence.
 
 ## Reproduction
 
-[CI run 52354615645](https://github.com/KaririCode-PHP/async-primitives/actions/runs/52354615645) ran every check above except coverage and the instruction counts,
+[CI run 52392884728](https://github.com/KaririCode-PHP/async-primitives/actions/runs/52392884728) ran every check above except coverage and the instruction counts,
 which CI does not repeat. Coverage ran on the same revision in a container without network, with PCOV for lines and Xdebug for branches, PHP 8.4.27: `kcode test --coverage`, and PHPUnit with `--path-coverage`.
 The instruction counts ran in a container without network, with Valgrind 3.24.0 and PHP 8.4.28, the build of the baseline.
 
 ## Not automated
 
 An independent reviewer decided these gates on 2026-12-28, on revision
-`5925b902599bcecaec40460cb1d5d637998abce1`. The reviewer is an AI agent (Claude) that wrote
+`2ef6a7d9396aa77e2be887764af771141f19ebcf`. The reviewer is an AI agent (Claude) that wrote
 none of the changes. Another such agent had reviewed the library in depth before.
 
 | Gate | Decision | What it rests on |
 |---|---|---|
-| G2, the content: C1–C5 of §17.1, the README rules of §17.2, and whether each document serves its kind (§17.6) | Accepted | The earlier review checked the documentation against the code and asked for two corrections, about waits ended by a signal and about ADR-004; both are in place. This review read every line changed since then, the 5.1.3 CHANGELOG section and the opening, features and limits of the README. |
-| G3: a manual review for P0 issues | Accepted, no P0 | No critical defect was found. Since the earlier review, which ran 3,000 random schedules of 8 fibers against the pool, only a reference in one docblock changed in the source; this review confirmed that a wait above 71 minutes no longer becomes short and that a handled signal ends it early. |
-| G4: the declared levels have evidence | Accepted | The declared levels, ARFA 1.3 level 1 and ASVS 5.0 level 1, are the same in composer.json, the README, SECURITY.md and SPEC-001. The ASVS map was accepted by the earlier review and has not changed; this review checked the remediation targets added for V15.1.1. |
+| G2, the content: C1–C5 of §17.1, the README rules of §17.2, and whether each document serves its kind (§17.6) | Accepted | An earlier review accepted the documentation of 5.1.3. This review read every line that changed since then, compared the version and the required kariricode/exception ^3.0 in all documents, and added one sentence: the changelog now says what an application does that still needs 2.x. |
+| G3: a manual review for P0 issues | Accepted, no P0 | An earlier manual review of 5.1.3 found no critical defect, and no file under src/ has changed since then. This review found no use of the exception classes that Exception 3.0 replaced, built the exceptions of all 17 named constructors of the package with kariricode/exception 2.2.2 and 3.0.1, and tried retries, a time limit, an exhausted pool and the retry decision for 66 combinations of one or two exception families: the results are the same with both. |
+| G4: the declared levels have evidence | Accepted | ARFA 1.3 level 1 and ASVS 5.0 level 1 are the same in composer.json, the README and SECURITY.md. An earlier review accepted the evidence for 5.1.3, and it has not changed since: the only test that changed expects the new range of kariricode/exception. |
 
-The review did not run the full test suite, the static analysis or the instruction measurements; the gates of this record cover them. An inner time limit can postpone an outer one, and a signal that the process handles ends a retry wait early; the README states both. When a pool is closed while another fiber is suspended inside reset(), that resource stays open in the closed pool; a correction is planned.
+The decision covers the commits after that revision as well: they add one correction of documents in the reviewer's own words and this record,
+and change nothing else.
+
+The review did not repeat the full test suite, the static analysis or the mutation testing; the gates of this record cover them. The limits of 5.1.3 remain. An inner time limit can postpone an outer one, and a signal that the process handles ends a retry wait early; the README states both. When a pool is closed while another fiber is suspended inside reset(), that resource stays open in the closed pool; a correction is planned.
