@@ -10,8 +10,9 @@ use KaririCode\AsyncPrimitives\Exception\RetryFailedException;
 use KaririCode\Contract\Resilience\RetryPolicy;
 
 /**
- * The retry loop: calls the operation, asks a RetryPolicy whether to call
- * again and how long to wait, and waits. execute() runs it with this
+ * Calls an operation again after a temporary failure, so a lost connection or a
+ * busy service does not fail the work: a RetryPolicy says whether to call again and
+ * how long to wait. execute() runs it with this
  * executor's backoff and classification; run() takes any implementation of
  * kariricode/contract's RetryPolicy.
  *
@@ -20,7 +21,8 @@ use KaririCode\Contract\Resilience\RetryPolicy;
  * failure that outlasts the budget ends in RetryFailedException (1000),
  * whose previous is the last failure.
  *
- * Preconditions: maxAttempts is at least 1 (InvalidConfigurationException
+ * Preconditions: the operation may run more than once without harm, also after a
+ * time limit; maxAttempts is at least 1 (InvalidConfigurationException
  * 1450 otherwise); a policy is stateless, as the contract requires, and
  * returns a delay of 0 or more (a negative one is treated as 0).
  *

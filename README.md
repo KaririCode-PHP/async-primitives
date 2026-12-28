@@ -102,8 +102,12 @@ to a backend if it has one.
 
 ## Requirements
 
-Requires PHP 8.4. ext-pcntl is suggested: without it a time limit cannot
-interrupt the code it guards, and no signal is caught.
+- PHP ^8.4
+- [kariricode/contract](https://github.com/KaririCode-PHP/contract) ^2.14.1
+- [kariricode/exception](https://github.com/KaririCode-PHP/exception) ^2.1 || ^3.0
+- [psr/clock](https://packagist.org/packages/psr/clock) ^1.0
+- `ext-pcntl`, optional: without it a time limit cannot interrupt the code it
+  guards, and no signal is caught
 
 ## Installation
 
@@ -237,13 +241,16 @@ $report = $timeouts->execute(static fn (): array => $warehouse->buildReport());
 - Without pcntl, or inside a fiber, nothing can be interrupted. An operation
   that returns past its limit fails with `TimeoutException::completedLate()`
   (1201): its effects have happened, so do not blindly retry side-effecting
-  work on it. `$e->operationCompleted` tells the two cases apart.
+  work on it. `$e->operationCompleted` is `true` only here; `false`, after an
+  interruption, does not prove that nothing happened.
 
 `PromiseTimeout::withTimeout($operation, 2.0)` does the same for one call, and
 `PromiseRetry::execute($operation, $retry, 2.0)` puts the limit on each attempt.
 
-The default retry rule also retries an operation that completed late, so it runs
-again. When it must not, pass a rule that refuses it:
+The default retry rule also retries an operation that went past its limit, so it
+runs again. Its effects may have happened in both cases: a long call inside an
+extension ends its work before the interruption arrives. For work that must not
+repeat, pass a rule that refuses every time limit:
 
 ```php
 use KaririCode\AsyncPrimitives\Core\Retry\FixedBackoff;
@@ -252,11 +259,12 @@ use KaririCode\AsyncPrimitives\Exception\TimeoutException;
 
 $retry = new RetryConfiguration(
     new FixedBackoff(200),
-    isRetriable: static fn (\Throwable $e): bool => !($e instanceof TimeoutException && $e->operationCompleted)
+    isRetriable: static fn (\Throwable $e): bool => !$e instanceof TimeoutException
         && RetryConfiguration::isTransient($e),
 );
 
 assert($retry->shouldRetry(new \RuntimeException('connection lost')));
+assert(!$retry->shouldRetry(TimeoutException::exceeded(limitSeconds: 1.0)));
 assert(!$retry->shouldRetry(TimeoutException::completedLate(limitSeconds: 1.0, elapsedSeconds: 1.4)));
 ```
 
@@ -306,7 +314,7 @@ $metrics->tracker('orders.import')?->p99(); // 12.5
 
 `LatencyTracker` keeps the last 1 024 durations of an operation (nearest-rank
 percentiles); `ThroughputCalculator` counts operations per second over a
-sliding window. Both read time from an injectable PSR-20 clock.
+sliding window, on an injectable PSR-20 clock.
 
 ### Workers and signals
 
@@ -349,8 +357,8 @@ $bridge->metrics->snapshot()->counters; // ['rates.fetch.success' => 1]
 ## Limits
 
 - Timeouts interrupt only with ext-pcntl, outside a fiber, and in whole seconds (a 0.3 s limit fires after 1 s). Without pcntl, or inside a fiber, an operation that returns late fails with `completedLate()` (1201) after its effects have happened ([ADR-009](docs/adr/ADR-009-timeouts.md)).
-- A late completion counts as retriable by default, in `RetryExecutor`, `PromiseRetry` and `ArfaBridge` alike: an operation that already took effect runs again, up to the attempt budget. Pass your own rule for work that must not repeat ([Time limits](#time-limits), [ADR-012](docs/adr/ADR-012-a-time-limit-is-a-deadline.md)).
-- The alarm acts between PHP instructions: a single long call inside an extension ends before the exception is thrown.
+- A time limit, 1200 or 1201, counts as retriable by default, in `RetryExecutor`, `PromiseRetry` and `ArfaBridge` alike: an operation that already took effect runs again, up to the attempt budget. Pass a rule that refuses `TimeoutException` for work that must not repeat ([Time limits](#time-limits), [ADR-012](docs/adr/ADR-012-a-time-limit-is-a-deadline.md)).
+- The alarm acts between PHP instructions: a single long call inside an extension ends before the exception is thrown. The failure is then 1200 with `operationCompleted` false, although the call did its work ([ADR-009](docs/adr/ADR-009-timeouts.md)).
 - Retry waits block the process (`usleep()`); under an event loop, wait on a timer instead ([ADR-004](docs/adr/ADR-004-contract-retry-policy.md)).
 - A pool and the in-memory metrics belong to one PHP process: nothing is shared between workers, and under PHP-FPM they last one request.
 - A full pool fails at once; `acquire()` never waits for a resource to come back ([ADR-010](docs/adr/ADR-010-pool-lending-rules.md)).

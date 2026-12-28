@@ -8,13 +8,14 @@ use KaririCode\AsyncPrimitives\Exception\InvalidConfigurationException;
 use KaririCode\AsyncPrimitives\Exception\TimeoutException;
 
 /**
- * Runs an operation under a time limit.
+ * Stops a caller from waiting without end for a slow operation: interrupts it at
+ * the limit, or reports that it finished late.
  *
  * Hard mode (ext-pcntl, outside a Fiber): a SIGALRM interrupts the
  * operation by throwing TimeoutException::exceeded() (1200) from wherever it
  * is. The alarm has one-second resolution, so limits round up to whole
  * seconds; code blocked in a C call without its own timeout is interrupted
- * when control returns to PHP. The previous SIGALRM handler, async-signal
+ * when control returns to PHP, with the effects of that call done. The previous SIGALRM handler, async-signal
  * setting and any outer alarm (nested execute() calls) are restored
  * afterwards.
  *

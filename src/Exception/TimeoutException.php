@@ -11,7 +11,9 @@ use KaririCode\Exception\RuntimeException;
  * An operation went past its time limit: either it was interrupted
  * (exceeded(), $operationCompleted false), or it could not be interrupted
  * and finished late (completedLate(), $operationCompleted true, so its
- * effects happened). The context names the operation for the log, as the
+ * effects happened). False does not prove that nothing happened: a long call
+ * inside an extension ends its work before the interruption arrives. The
+ * context names the operation for the log, as the
  * typed `$operation`; the message states the rule and the limit only
  * (Specification 4.8.1 §8.4; ADR-013).
  *

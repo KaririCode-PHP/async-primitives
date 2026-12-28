@@ -12,8 +12,9 @@ use KaririCode\AsyncPrimitives\Exception\PoolExhaustedException;
 use Psr\Clock\ClockInterface;
 
 /**
- * A Pool over a factory: lends idle resources first, creates new ones up to
- * maxSize, and fails at once with PoolExhaustedException (1100) beyond it.
+ * Reuses expensive resources, such as database connections, inside one process and
+ * bounds how many are open: lends idle ones first, creates new ones up to maxSize,
+ * and fails at once with PoolExhaustedException (1100) beyond it.
  *
  * A released resource is reset at once, so nothing a borrower left behind
  * (an open transaction and its locks) waits in the idle set; one whose
