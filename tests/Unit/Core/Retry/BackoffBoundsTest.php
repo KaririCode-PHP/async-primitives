@@ -12,6 +12,7 @@ use KaririCode\AsyncPrimitives\Core\Retry\LinearBackoff;
 use KaririCode\AsyncPrimitives\Exception\InvalidConfigurationException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Random\Engine\Xoshiro256StarStar;
@@ -48,6 +49,7 @@ final class BackoffBoundsTest extends TestCase
 
     /** @param \Closure(): object $build */
     #[DataProvider('invalidConfigurations')]
+    #[Group('fail-closed')]
     #[Test]
     public function aConfigurationThatBreaksItsBoundsIsRefused(\Closure $build, string $message): void
     {

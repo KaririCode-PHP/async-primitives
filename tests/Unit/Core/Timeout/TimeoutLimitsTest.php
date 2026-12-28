@@ -11,6 +11,7 @@ use KaririCode\AsyncPrimitives\Exception\InvalidConfigurationException;
 use KaririCode\AsyncPrimitives\Exception\TimeoutException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresFunction;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -36,6 +37,7 @@ final class TimeoutLimitsTest extends TestCase
     }
 
     #[DataProvider('unusableLimits')]
+    #[Group('fail-closed')]
     #[Test]
     public function theConfigurationRefusesALimitItCannotHonour(float $seconds): void
     {
@@ -46,6 +48,7 @@ final class TimeoutLimitsTest extends TestCase
     }
 
     #[DataProvider('unusableLimits')]
+    #[Group('fail-closed')]
     #[Test]
     public function aPerCallLimitIsCheckedTheSameWay(float $seconds): void
     {
@@ -57,6 +60,7 @@ final class TimeoutLimitsTest extends TestCase
     }
 
     #[DataProvider('unusableLimits')]
+    #[Group('fail-closed')]
     #[Test]
     public function promiseTimeoutRefusesThemToo(float $seconds): void
     {
@@ -80,6 +84,7 @@ final class TimeoutLimitsTest extends TestCase
         self::assertSame(0, pcntl_alarm(0), 'the alarm is cleared afterwards');
     }
 
+    #[Group('fail-closed')]
     #[RequiresFunction('pcntl_alarm')]
     #[Test]
     public function promiseTimeoutInterruptsALongOperation(): void

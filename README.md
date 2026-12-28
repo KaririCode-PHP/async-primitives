@@ -418,7 +418,7 @@ commands below.
 composer install
 kcode init          # the toolchain pinned in devkit.php, into .kcode/
 composer check      # style, PHPStan (max), Psalm (1), complexity, tests, mutation
-composer security   # composer audit (runtime and toolchain), secret scan
+composer security   # composer audit (runtime and toolchain), secret scan, fail-closed tests
 composer perf-cachegrind  # instruction lanes of a pool borrow and of a retried call (needs Valgrind)
 ```
 

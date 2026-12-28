@@ -14,6 +14,7 @@ use KaririCode\Contract\Exception\ResourceExhausted;
 use KaririCode\Contract\Resilience\CallNotPermittedException;
 use KaririCode\Contract\Resilience\RetryPolicy;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -41,6 +42,7 @@ final class BackoffRetryPolicyTest extends TestCase
         self::assertFalse($policy->shouldRetry($error, 3), 'three calls made: the budget is spent');
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function aNonRuntimeFamilyIsNeverRetried(): void
     {

@@ -21,6 +21,8 @@ follows [Semantic Versioning](https://semver.org/).
 - Verify both CI installers against their pinned signed tag, source commit,
   PHAR digest and attestation.
 
+- The tests of the security controls form the `fail-closed` group, which
+  `composer security` runs.
 
 ### Documentation
 

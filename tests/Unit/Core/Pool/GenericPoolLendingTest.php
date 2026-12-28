@@ -16,6 +16,7 @@ use KaririCode\AsyncPrimitives\Tests\Fixture\FakeResource;
 use KaririCode\AsyncPrimitives\Tests\Fixture\ManualClock;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -46,6 +47,7 @@ final class GenericPoolLendingTest extends TestCase
         self::assertSame(1, $resource->resetCount(), 'lending it again does not reset it twice');
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function aResourceWhoseResetFailsIsClosedInsteadOfKept(): void
     {
@@ -61,6 +63,7 @@ final class GenericPoolLendingTest extends TestCase
         self::assertNotSame($resource, $pool->acquire());
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function aSecondReleaseCannotLendOneResourceToTwoBorrowers(): void
     {
@@ -75,6 +78,7 @@ final class GenericPoolLendingTest extends TestCase
         self::assertNotSame($pool->acquire(), $pool->acquire());
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function aResourceThatIsNotOnLoanIsIgnoredByReleaseAndDestroy(): void
     {
@@ -106,6 +110,7 @@ final class GenericPoolLendingTest extends TestCase
         self::assertFalse($first->isClosed());
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function aResourceIdleLongerThanTheLimitIsClosedInsteadOfLent(): void
     {
@@ -185,6 +190,7 @@ final class GenericPoolLendingTest extends TestCase
         self::assertSame(0, $checker->calls);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function theGivenHealthCheckerDecides(): void
     {
@@ -202,6 +208,7 @@ final class GenericPoolLendingTest extends TestCase
         self::assertSame(1, $pool->statistics->healthCheckFailures);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function aCheckThatThrowsCountsAsUnhealthy(): void
     {
@@ -243,6 +250,7 @@ final class GenericPoolLendingTest extends TestCase
         self::assertSame([0, 0, 0], [$pool->size, $pool->activeCount, $pool->idleCount]);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function exhaustionReportsHowFullThePoolWas(): void
     {
@@ -301,6 +309,7 @@ final class GenericPoolLendingTest extends TestCase
 
     /** @param \Closure(): PoolConfiguration $build */
     #[DataProvider('brokenSizes')]
+    #[Group('fail-closed')]
     #[Test]
     public function aBrokenSizeNamesItsRuleAsData(\Closure $build, string $field, ?int $minimum, ?string $other): void
     {
@@ -312,6 +321,7 @@ final class GenericPoolLendingTest extends TestCase
         }
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function theIdleLimitCannotBeNegative(): void
     {

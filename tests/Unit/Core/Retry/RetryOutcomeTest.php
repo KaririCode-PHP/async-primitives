@@ -15,6 +15,7 @@ use KaririCode\Contract\Exception\Runtime;
 use KaririCode\Contract\Exception\Validation;
 use KaririCode\Contract\Resilience\RetryPolicy;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -29,6 +30,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(RetryFailedException::class)]
 final class RetryOutcomeTest extends TestCase
 {
+    #[Group('fail-closed')]
     #[Test]
     public function retriableFailuresThatOutlastTheBudgetEndInRetryFailed(): void
     {
@@ -50,6 +52,7 @@ final class RetryOutcomeTest extends TestCase
         }
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function aFailureThatIsNotRetriableAfterRetriesPropagatesAsThrown(): void
     {
@@ -69,6 +72,7 @@ final class RetryOutcomeTest extends TestCase
         }
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function aBudgetBelowOneCallNamesItsFloor(): void
     {
@@ -193,6 +197,7 @@ final class RetryOutcomeTest extends TestCase
         self::assertSame(0, (new BackoffRetryPolicy(new RetryConfiguration(new FixedBackoff(0))))->delayMilliseconds($error, 1), 'no wait means 0, not 1 ms');
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function anEngineErrorIsNeverRetriedByDefault(): void
     {

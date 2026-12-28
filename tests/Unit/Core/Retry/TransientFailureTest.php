@@ -20,6 +20,7 @@ use KaririCode\Contract\Exception\Unauthenticated;
 use KaririCode\Contract\Exception\Validation;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -69,6 +70,7 @@ final class TransientFailureTest extends TestCase
         self::assertSame($transient, RetryConfiguration::isTransient($failure));
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function theDefaultExecutorDoesNotRetryAConfigurationFailure(): void
     {
