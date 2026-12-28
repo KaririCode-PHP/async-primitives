@@ -14,7 +14,9 @@ use Psr\Clock\ClockInterface;
 /**
  * Reuses expensive resources, such as database connections, inside one process and
  * bounds how many are open: lends idle ones first, creates new ones up to maxSize,
- * and fails at once with PoolExhaustedException (1100) beyond it.
+ * and fails at once with PoolExhaustedException (1100) beyond it. A resource being
+ * opened, checked, reset or closed counts for maxSize too, so the bound also holds
+ * when one of those calls suspends a fiber; $size counts only lent and idle ones.
  *
  * A released resource is reset at once, so nothing a borrower left behind
  * (an open transaction and its locks) waits in the idle set; one whose
@@ -33,7 +35,8 @@ use Psr\Clock\ClockInterface;
  *
  * Side effects: acquire() may call the factory and closes the idle resources
  * it discards; release() resets the resource; destroy() and close() close
- * resources. Close failures are ignored: the resource is discarded anyway.
+ * resources, and so does the constructor when the factory fails during the
+ * warm-up. Close failures are ignored: the resource is discarded anyway.
  *
  * Example:
  *
@@ -83,6 +86,9 @@ final class GenericPool implements Pool
     /** @var array<int, TResource> Resources on loan, keyed by spl_object_id() */
     private array $active = [];
 
+    /** Resources open or being opened, in any state: idle, on loan, or inside a check, a reset or a close */
+    private int $open = 0;
+
     private readonly HealthChecker $healthChecker;
 
     public readonly PoolStatistics $statistics;
@@ -113,14 +119,23 @@ final class GenericPool implements Pool
         while (!$this->idle->isEmpty()) {
             [$resource, $idleSince] = $this->idle->dequeue();
 
-            if ($this->usable($resource, $idleSince)) {
-                return $this->lend($resource);
+            $usable = false;
+
+            try {
+                $usable = $this->usable($resource, $idleSince);
+            } finally {
+                // Not in a catch, here and below: a suspended fiber that is abandoned only runs its finally blocks
+                if (!$usable) {
+                    $this->destroyResource($resource);
+                }
             }
 
-            $this->destroyResource($resource);
+            if ($usable) {
+                return $this->lend($resource);
+            }
         }
 
-        if ($this->size < $this->config->maxSize) {
+        if ($this->open < $this->config->maxSize) {
             return $this->lend($this->createResource());
         }
 
@@ -138,15 +153,22 @@ final class GenericPool implements Pool
 
         $this->statistics->recordRelease();
 
+        $clean = false;
+
         try {
             $resource->reset();
+            $clean = true;
         } catch (\Throwable) {
-            $this->destroyResource($resource);
-
-            return;
+            // The resource is closed below
+        } finally {
+            if (!$clean) {
+                $this->destroyResource($resource);
+            }
         }
 
-        $this->idle->enqueue([$resource, $this->now()]);
+        if ($clean) {
+            $this->idle->enqueue([$resource, $this->now()]);
+        }
     }
 
     #[\Override]
@@ -160,23 +182,32 @@ final class GenericPool implements Pool
     #[\Override]
     public function close(): void
     {
-        foreach ($this->active as $resource) {
+        // Taken off the loans first: a release() while one of them closes then does nothing
+        $lent = $this->active;
+        $this->active = [];
+
+        foreach ($lent as $resource) {
             $this->destroyResource($resource);
         }
 
         while (!$this->idle->isEmpty()) {
             $this->destroyResource($this->idle->dequeue()[0]);
         }
-
-        $this->active = [];
     }
 
     // ── Internal ─────────────────────────────────────────────────────────
 
     private function warmup(): void
     {
-        for ($i = 0; $i < $this->config->minSize; ++$i) {
-            $this->idle->enqueue([$this->createResource(), $this->now()]);
+        try {
+            for ($i = 0; $i < $this->config->minSize; ++$i) {
+                $this->idle->enqueue([$this->createResource(), $this->now()]);
+            }
+        } catch (\Throwable $failure) {
+            // The caller gets no pool to close, so what is open would stay open
+            $this->close();
+
+            throw $failure;
         }
     }
 
@@ -228,7 +259,17 @@ final class GenericPool implements Pool
     /** @return TResource */
     private function createResource(): PoolableResource
     {
-        $resource = ($this->factory)();
+        $resource = null;
+        ++$this->open;
+
+        try {
+            $resource = ($this->factory)();
+        } finally {
+            if ($resource === null) {
+                --$this->open;
+            }
+        }
+
         // Counted after the call: a factory that throws created nothing
         $this->statistics->recordCreation();
 
@@ -243,6 +284,8 @@ final class GenericPool implements Pool
             $resource->close();
         } catch (\Throwable) {
             // Best-effort cleanup; resource is being discarded
+        } finally {
+            --$this->open;
         }
     }
 

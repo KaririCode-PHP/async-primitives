@@ -17,6 +17,7 @@ final class FakeResource implements PoolableResource
     private ?\Throwable $resetFailure = null;
     private ?\Throwable $healthFailure = null;
     private ?\Throwable $closeFailure = null;
+    private string $suspendingHook = '';
 
     public function __construct(
         public readonly string $id,
@@ -24,6 +25,8 @@ final class FakeResource implements PoolableResource
 
     public function isHealthy(): bool
     {
+        $this->suspendWhenAsked('isHealthy');
+
         if ($this->healthFailure !== null) {
             throw $this->healthFailure;
         }
@@ -33,6 +36,8 @@ final class FakeResource implements PoolableResource
 
     public function reset(): void
     {
+        $this->suspendWhenAsked('reset');
+
         if ($this->resetFailure !== null) {
             throw $this->resetFailure;
         }
@@ -42,6 +47,8 @@ final class FakeResource implements PoolableResource
 
     public function close(): void
     {
+        $this->suspendWhenAsked('close');
+
         $this->closed = true;
 
         if ($this->closeFailure !== null) {
@@ -69,6 +76,12 @@ final class FakeResource implements PoolableResource
         $this->closeFailure = $failure;
     }
 
+    /** The next call of this hook suspends the current fiber once. */
+    public function suspendIn(string $hook): void
+    {
+        $this->suspendingHook = $hook;
+    }
+
     public function isClosed(): bool
     {
         return $this->closed;
@@ -77,5 +90,13 @@ final class FakeResource implements PoolableResource
     public function resetCount(): int
     {
         return $this->resetCount;
+    }
+
+    private function suspendWhenAsked(string $hook): void
+    {
+        if ($this->suspendingHook === $hook) {
+            $this->suspendingHook = '';
+            \Fiber::suspend();
+        }
     }
 }

@@ -8,19 +8,25 @@ follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- Permit the released KaririCode Exception 3.x alongside the existing 2.x
-  range; keep the 5.x public API and its historical deprecations unchanged.
+- A retry wait or `NativeRuntime::sleep()` above 71 minutes lasts as long as asked.
+  It wrapped around and became short, so a long Retry-After led to retries at
+  once; a huge one ended in a `TypeError` that hid the failure.
+- `GenericPool` keeps `maxSize` when the factory, the health check, `reset()` or
+  `close()` suspends a fiber. Other fibers could open more resources meanwhile.
+  A fiber abandoned inside one of these calls gives its room back.
+- `GenericPool` closes the resources a failed warm-up had opened, and the one
+  whose health checker throws; a `release()` during `close()` no longer closes a
+  resource twice.
 - `GenericPool` counts a resource in `$statistics->totalCreated` only after the
   factory returned it; a factory that throws no longer counts.
+- `kariricode/exception` 3.x is accepted beside 2.x (`^2.1 || ^3.0`); the public
+  API and its deprecations do not change.
 
 ### Changed
 
-- Adopt admitted KaririCode DevKit 1.14.0 and its first-party cognitive
-  complexity rule (Specification 4.10.1, E-099), retaining the method ceiling
-  of 15, Eris property testing, remaining locked tools and quality controls.
-- Verify both CI installers against their pinned signed tag, source commit,
-  PHAR digest and attestation.
-
+- Development only: KaririCode DevKit 1.14.0 with its own cognitive complexity
+  rule (Specification 4.10.1, E-099), at most 15 per method; CI checks the signed
+  tag, the digest and the attestation of the tool.
 - The tests of the security controls form the `fail-closed` group, which
   `composer security` runs.
 
@@ -28,6 +34,8 @@ follows [Semantic Versioning](https://semver.org/).
 
 - `RetryExecutor` and `RetryStrategy` state that a budget of one attempt
   rethrows every failure as it was thrown.
+- The README states that a time limit inside another one can postpone the outer
+  one, and `SECURITY.md` names the tests as they are called now.
 - The README opens with what the library is for, its use cases and its feature
   families (Specification 4.11.0 §17.2, E-101).
 

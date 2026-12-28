@@ -36,14 +36,14 @@ exception bases (ADR-001).
 - `RetryExecutor::run(callable, RetryPolicy)` calls the operation; after a
   failure it asks `shouldRetry($error, $attempt)`, where `$attempt` counts
   the calls made, and waits `delayMilliseconds()` (a negative value counts
-  as 0) with `usleep()`.
+  as 0) with `NativeRuntime::sleep()`.
 - When the policy stops: a failure it would not retry on a fresh budget
   (`shouldRetry($error, 1)` false) is rethrown unchanged; otherwise
   `RetryFailedException::allAttemptsFailed()` (1000) carries `$attempts` and
   the last failure as previous (ADR-004).
 - `BackoffRetryPolicy`: `$attempt < maxAttempts` and the configuration's
   predicate; delay from the `BackoffStrategy`, raised to the failure's own
-  delay × 1000 when it has one (`Failure::of()->retryAfterSeconds`: a
+  delay × 1000, held at the integer range, when it has one (`Failure::of()->retryAfterSeconds`: a
   `ResourceExhausted` failure or a `CallNotPermittedException`; ADR-011).
 - `RetryConfiguration::isTransient()`, the default predicate, by
   kariricode/exception's `Category` (ADR-011): Runtime, Conflict,
@@ -96,13 +96,17 @@ number ≥ 1 and a jitter factor outside [0, 1] (1450).
 - `acquire()`: dequeue idle resources oldest first; close one idle longer
   than `maxIdleTimeSec` on the PSR-20 clock (0: no limit) or, when
   `healthCheckOnAcquire`, failing the `HealthChecker`; lend the first usable
-  one. Otherwise create one while `size < maxSize`; otherwise
-  `PoolExhaustedException` (1100). It never waits.
+  one. Otherwise create one while fewer than `maxSize` are open; otherwise
+  `PoolExhaustedException` (1100). It never waits. A resource being opened,
+  checked, reset or closed counts as open, also while that call suspends a
+  fiber. When the checker itself throws, or the fiber is abandoned inside one
+  of those calls, the resource is closed and its room is free again.
 - `release()`: only for a resource on loan (tracked by `spl_object_id()`);
   `reset()`, then idle with the current time; closed instead when `reset()`
   throws.
 - `destroy()`: only for a resource on loan; closes it.
-- `close()`: closes every resource. Close failures are ignored.
+- `close()`: closes every resource. Close failures are ignored. A warm-up whose
+  factory throws closes what it opened and rethrows.
 - `PoolStatistics` counts every event; `successRate = 1 − exhaustion /
   acquisitions`.
 
@@ -122,7 +126,7 @@ number ≥ 1 and a jitter factor outside [0, 1] (1450).
 
 - `RuntimeRegistry(...$candidates)` returns the first available candidate,
   or `NativeRuntime`, and keeps the answer per instance.
-- `NativeRuntime`: `sleep()` with `usleep()`, nothing for 0 or less;
+- `NativeRuntime`: `sleep()` with `time_nanosleep()`, nothing for 0 or less;
   `delay()` waits, then runs the callback unless a signal handler cancelled
   it during the wait.
 - `SignalHandler::on()`: refuses SIGKILL and SIGSTOP and numbers out of the

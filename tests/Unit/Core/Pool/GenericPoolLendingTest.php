@@ -18,6 +18,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -290,6 +291,167 @@ final class GenericPoolLendingTest extends TestCase
         self::assertSame([1, 1], [$pool->statistics->totalCreated, $pool->size]);
     }
 
+    /** The factory, the health check, reset() and close() may do I/O that suspends the borrower's fiber. */
+    #[Group('fail-closed')]
+    #[Test]
+    public function aResourceBeingOpenedAlreadyTakesItsRoom(): void
+    {
+        $pool = new GenericPool(function (): FakeResource {
+            \Fiber::suspend();
+
+            return $this->factory();
+        }, new PoolConfiguration(minSize: 0, maxSize: 1));
+        $opening = new \Fiber(static fn(): FakeResource => $pool->acquire());
+        $opening->start();
+
+        self::assertPoolIsFull($pool);
+
+        $opening->resume();
+
+        self::assertSame([1, 1], [$this->created, $pool->activeCount]);
+        $resource = $opening->getReturn();
+        self::assertInstanceOf(FakeResource::class, $resource);
+        $pool->destroy($resource);
+        self::assertSame(0, $pool->size, 'the room is free again');
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function suspendingHooks(): iterable
+    {
+        yield 'reset' => ['reset'];
+        yield 'health check' => ['isHealthy'];
+        yield 'close' => ['close'];
+    }
+
+    #[DataProvider('suspendingHooks')]
+    #[Group('fail-closed')]
+    #[Test]
+    public function aResourceInTransitionKeepsItsRoom(string $hook): void
+    {
+        $pool = $this->pool(new PoolConfiguration(minSize: 0, maxSize: 1));
+        $resource = $pool->acquire();
+
+        if ($hook === 'isHealthy') {
+            $pool->release($resource);
+        }
+
+        $resource->suspendIn($hook);
+        $fiber = new \Fiber(static function () use ($pool, $resource, $hook): void {
+            match ($hook) {
+                'reset' => $pool->release($resource),
+                'isHealthy' => $pool->acquire(),
+                default => $pool->destroy($resource),
+            };
+        });
+        $fiber->start();
+
+        self::assertPoolIsFull($pool);
+
+        $fiber->resume();
+
+        self::assertTrue($fiber->isTerminated());
+        self::assertSame($hook === 'close' ? 0 : 1, $pool->size);
+        self::assertSame(1, $this->created);
+    }
+
+    /** PHP unwinds a fiber that nobody resumes: its finally blocks run, its catch blocks do not. */
+    #[TestWith(['reset'])]
+    #[TestWith(['isHealthy'])]
+    #[TestWith(['close'])]
+    #[TestWith(['factory'])]
+    #[Test]
+    public function aFiberAbandonedInTransitionGivesItsRoomBack(string $hook): void
+    {
+        $pool = new GenericPool(function (): FakeResource {
+            if (\Fiber::getCurrent() !== null) {
+                \Fiber::suspend();
+            }
+
+            return $this->factory();
+        }, new PoolConfiguration(minSize: 0, maxSize: 1));
+        $resource = $pool->acquire();
+        $resource->suspendIn($hook);
+
+        match ($hook) {
+            'isHealthy' => $pool->release($resource),
+            'factory' => $pool->destroy($resource),
+            default => null,
+        };
+
+        $fiber = new \Fiber(static function () use ($pool, $resource, $hook): void {
+            match ($hook) {
+                'reset' => $pool->release($resource),
+                'close' => $pool->destroy($resource),
+                default => $pool->acquire(),
+            };
+        });
+        $fiber->start();
+        self::assertTrue($fiber->isSuspended());
+
+        unset($fiber);
+
+        self::assertNotSame($resource, $pool->acquire(), 'the room is free again');
+        self::assertSame(1, $pool->size);
+    }
+
+    #[Test]
+    public function aCheckerThatThrowsLeavesNoOpenResourceBehind(): void
+    {
+        $checker = new class implements HealthChecker {
+            public function check(PoolableResource $resource): bool
+            {
+                throw new \RuntimeException('checker failed');
+            }
+        };
+        $pool = new GenericPool($this->factory(...), new PoolConfiguration(minSize: 0, maxSize: 1), $checker, new ManualClock());
+        $resource = $pool->acquire();
+        $pool->release($resource);
+
+        try {
+            $pool->acquire();
+            self::fail('the checker failed');
+        } catch (\RuntimeException $failure) {
+            self::assertSame('checker failed', $failure->getMessage());
+        }
+
+        self::assertTrue($resource->isClosed());
+        self::assertNotSame($resource, $pool->acquire(), 'its room is free again');
+    }
+
+    #[Test]
+    public function aReleaseWhileThePoolClosesDoesNotCloseAResourceTwice(): void
+    {
+        $pool = $this->pool(new PoolConfiguration(maxSize: 2));
+        $closing = $pool->acquire();
+        $other = $pool->acquire();
+        $closing->suspendIn('close');
+        $fiber = new \Fiber(static fn() => $pool->close());
+        $fiber->start();
+
+        $pool->release($other);
+        $fiber->resume();
+
+        self::assertTrue($other->isClosed());
+        self::assertSame([0, 2], [$pool->size, $pool->statistics->totalDestroyed]);
+    }
+
+    #[Test]
+    public function aWarmUpThatFailsClosesWhatItOpened(): void
+    {
+        $opened = [];
+
+        try {
+            new GenericPool(function () use (&$opened): FakeResource {
+                return $opened[] = $this->created < 2 ? $this->factory() : throw new \RuntimeException('connection refused');
+            }, new PoolConfiguration(minSize: 3, warmupOnCreate: true));
+            self::fail('the factory failed');
+        } catch (\RuntimeException $failure) {
+            self::assertSame('connection refused', $failure->getMessage());
+        }
+
+        self::assertSame([true, true], array_map(static fn(FakeResource $resource): bool => $resource->isClosed(), $opened));
+    }
+
     #[Test]
     public function aPoolWithNoAcquisitionsHasAFullSuccessRate(): void
     {
@@ -328,6 +490,17 @@ final class GenericPoolLendingTest extends TestCase
         $this->expectExceptionMessage('"maxIdleTimeSec" must be >= 0.');
 
         new PoolConfiguration(maxIdleTimeSec: -1);
+    }
+
+    /** @param GenericPool<FakeResource> $pool */
+    private static function assertPoolIsFull(GenericPool $pool): void
+    {
+        try {
+            (new \Fiber(static fn(): FakeResource => $pool->acquire()))->start();
+            self::fail('maxSize resources are open');
+        } catch (PoolExhaustedException $refused) {
+            self::assertSame(1100, $refused->getCode());
+        }
     }
 
     /** @return GenericPool<FakeResource> */
