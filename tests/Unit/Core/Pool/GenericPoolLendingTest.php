@@ -271,9 +271,9 @@ final class GenericPoolLendingTest extends TestCase
     #[Test]
     public function aFactoryThatThrowsCreatesNothingAndLeavesItsRoom(): void
     {
-        $down = true;
-        $pool = new GenericPool(function () use (&$down): FakeResource {
-            return $down ? throw new \RuntimeException('connection refused') : $this->factory();
+        $calls = 0;
+        $pool = new GenericPool(function () use (&$calls): FakeResource {
+            return ++$calls === 1 ? throw new \RuntimeException('connection refused') : $this->factory();
         }, new PoolConfiguration(minSize: 0, maxSize: 1));
 
         try {
@@ -285,7 +285,6 @@ final class GenericPoolLendingTest extends TestCase
 
         self::assertSame([0, 0], [$pool->statistics->totalCreated, $pool->size]);
 
-        $down = false;
         $pool->acquire();
 
         self::assertSame([1, 1], [$pool->statistics->totalCreated, $pool->size]);
