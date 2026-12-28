@@ -26,11 +26,19 @@ use KaririCode\AsyncPrimitives\Exception\InvalidConfigurationException;
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Core\Monitor\LatencyTracker;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\Monitor\LatencyTracker;
  *
- *     $tracker = new LatencyTracker(reservoirSize: 1_000);
- *     $tracker->record(18.2);
- *     printf("p50 %.1f ms, p99 %.1f ms over %d calls\n", $tracker->p50(), $tracker->p99(), count($tracker));
+ * $tracker = new LatencyTracker(reservoirSize: 3);
+ * foreach ([900.0, 10.0, 20.0, 30.0] as $duration) {
+ *     $tracker->record($duration);
+ * }
+ *
+ * // the 900 ms call left the window; count() still includes it
+ * assert($tracker->p99() === 30.0);
+ * assert($tracker->p50() === 20.0 && $tracker->average() === 20.0);
+ * assert(count($tracker) === 4);
+ * ```
  *
  * References: the nearest-rank definition of a percentile.
  *

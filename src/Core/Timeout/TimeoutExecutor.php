@@ -43,10 +43,16 @@ use KaririCode\AsyncPrimitives\Exception\TimeoutException;
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Core\Timeout\TimeoutExecutor;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\Timeout\TimeoutConfiguration;
+ * use KaririCode\AsyncPrimitives\Core\Timeout\TimeoutExecutor;
  *
- *     $timeouts = new TimeoutExecutor();
- *     $report = $timeouts->execute(static fn (): string => $renderer->render(), overrideSeconds: 10.0); // TimeoutException past 10 s
+ * $timeouts = new TimeoutExecutor(new TimeoutConfiguration(defaultSeconds: 5.0));
+ *
+ * $total = $timeouts->execute(static fn (): int => 3 * 990, overrideSeconds: 2.0);
+ *
+ * assert($total === 2970);
+ * ```
  *
  * References: ADR-009 (Timeouts); ADR-006 (Time and Randomness: hrtime()
  * for the elapsed time); PHP manual, pcntl_alarm() and pcntl_async_signals().

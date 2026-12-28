@@ -30,10 +30,15 @@ use Random\Randomizer;
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Core\Retry\ExponentialBackoff;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\Retry\ExponentialBackoff;
  *
- *     $backoff = new ExponentialBackoff(baseDelayMs: 100, multiplier: 2.0, maxDelayMs: 5_000, jitterFactor: 0.0);
- *     $delay = $backoff->calculateDelay(3); // 400 ms
+ * $backoff = new ExponentialBackoff(baseDelayMs: 100, maxDelayMs: 500, jitterFactor: 0.0);
+ *
+ * assert($backoff->calculateDelay(1) === 100);
+ * assert($backoff->calculateDelay(3) === 400);
+ * assert($backoff->calculateDelay(4) === 500);
+ * ```
  *
  * References: ADR-004 (Contract Retry Policy); ADR-006 (Time and
  * Randomness); Brooker, "Exponential Backoff And Jitter", AWS Architecture

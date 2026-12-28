@@ -28,11 +28,27 @@ use Psr\Clock\ClockInterface;
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Core\Monitor\ThroughputCalculator;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\Monitor\ThroughputCalculator;
+ * use Psr\Clock\ClockInterface;
  *
- *     $throughput = new ThroughputCalculator(windowSeconds: 60.0);
- *     $throughput->record(); // once per processed item
- *     printf("%.1f ops/s over the last minute\n", $throughput->opsPerSecond());
+ * $clock = new class implements ClockInterface {
+ *     public int $second = 0;
+ *     public function now(): DateTimeImmutable
+ *     {
+ *         return new DateTimeImmutable('@' . $this->second);
+ *     }
+ * };
+ * $throughput = new ThroughputCalculator(windowSeconds: 10, clock: $clock);
+ *
+ * for ($i = 0; $i < 5; ++$i) {
+ *     $throughput->record();
+ * }
+ *
+ * assert($throughput->opsPerSecond() === 0.5);
+ * $clock->second = 11;
+ * assert($throughput->totalInWindow() === 0);
+ * ```
  *
  * References: ADR-006 (Time and Randomness).
  *

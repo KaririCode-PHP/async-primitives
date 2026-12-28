@@ -22,10 +22,15 @@ use KaririCode\AsyncPrimitives\Exception\InvalidConfigurationException;
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Core\Pool\PoolConfiguration;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\Pool\PoolConfiguration;
  *
- *     // Close connections idle for 5 minutes, below a typical server-side idle timeout
- *     $config = new PoolConfiguration(minSize: 2, maxSize: 10, maxIdleTimeSec: 300, healthCheckOnAcquire: true);
+ * // close connections idle for 4 minutes, below the 5 the server would allow
+ * $config = new PoolConfiguration(maxSize: 20, maxIdleTimeSec: 240);
+ *
+ * assert($config->minSize === 2 && $config->maxSize === 20);
+ * assert($config->healthCheckOnAcquire && !$config->warmupOnCreate);
+ * ```
  *
  * References: ADR-002 (readonly vs final class + private(set)); ADR-010
  * (Pool lending rules).

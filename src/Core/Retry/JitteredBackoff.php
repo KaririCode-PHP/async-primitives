@@ -32,11 +32,16 @@ use Random\Randomizer;
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Core\Retry\JitteredBackoff;
- *     use KaririCode\AsyncPrimitives\Core\Retry\JitterMode;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\Retry\JitteredBackoff;
+ * use KaririCode\AsyncPrimitives\Core\Retry\JitterMode;
  *
- *     $backoff = new JitteredBackoff(baseDelayMs: 100, maxDelayMs: 30_000, mode: JitterMode::Full);
- *     $wait = $backoff->calculateDelay(4); // between 1 and 800 ms
+ * $backoff = new JitteredBackoff(baseDelayMs: 100, maxDelayMs: 500, mode: JitterMode::Full);
+ * $wait = $backoff->calculateDelay(4);   // a random wait under min(500, 800)
+ *
+ * assert($wait >= 1 && $wait <= 500);
+ * assert($backoff->hasJitter());
+ * ```
  *
  * References: ADR-004 (Contract Retry Policy); ADR-006 (Time and
  * Randomness); Brooker, "Exponential Backoff And Jitter", AWS Architecture

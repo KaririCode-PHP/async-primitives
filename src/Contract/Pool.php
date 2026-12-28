@@ -32,12 +32,31 @@ namespace KaririCode\AsyncPrimitives\Contract;
  *
  * Example:
  *
- *     $connection = $pool->acquire();
- *     try {
- *         $connection->query('SELECT 1');
- *     } finally {
- *         $pool->release($connection); // reset() and back to the idle set
+ * ```php
+ * use KaririCode\AsyncPrimitives\Contract\PoolableResource;
+ * use KaririCode\AsyncPrimitives\Core\Pool\GenericPool;
+ * use KaririCode\AsyncPrimitives\Core\Pool\PoolConfiguration;
+ *
+ * $pool = new GenericPool(static fn (): PoolableResource => new class implements PoolableResource {
+ *     public string $id = 'redis-1';
+ *     public function isHealthy(): bool
+ *     {
+ *         return true;
  *     }
+ *     public function reset(): void {}
+ *     public function close(): void {}
+ * }, new PoolConfiguration(minSize: 0, maxSize: 5));
+ *
+ * $connection = $pool->acquire();
+ * try {
+ *     assert($pool->activeCount === 1);
+ * } finally {
+ *     $pool->release($connection);
+ * }
+ *
+ * assert($pool->activeCount === 0 && $pool->idleCount === 1);
+ * assert($pool->acquire() === $connection);
+ * ```
  *
  * References: ADR-010 (Pool lending rules); Apache Commons Pool and
  * HikariCP, whose idle-timeout semantics this follows.

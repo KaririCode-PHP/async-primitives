@@ -25,10 +25,20 @@ use KaririCode\AsyncPrimitives\Exception\TimeoutException;
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Core\Promise\PromiseTimeout;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\Promise\PromiseTimeout;
+ * use KaririCode\AsyncPrimitives\Exception\TimeoutException;
  *
- *     // TimeoutException after 2 s: interrupted, or finished late when it cannot be
- *     $report = PromiseTimeout::withTimeout(static fn (): string => $renderer->render(), 2.0);
+ * try {
+ *     PromiseTimeout::withTimeout(static fn () => usleep(20_000), 0.01);
+ * } catch (TimeoutException $refused) {
+ *     // the alarm counts whole seconds, so this call ran to its end and is reported late
+ *     assert($refused->operationCompleted);
+ * }
+ *
+ * assert(isset($refused));
+ * assert(PromiseTimeout::withTimeout(static fn (): int => 42, 2.0) === 42);
+ * ```
  *
  * References: ADR-009 (Timeouts); ADR-003 (callables, not promise types).
  *

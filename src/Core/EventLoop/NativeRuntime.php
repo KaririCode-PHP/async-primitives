@@ -25,10 +25,16 @@ use KaririCode\AsyncPrimitives\Contract\AsyncRuntime;
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Core\EventLoop\NativeRuntime;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\EventLoop\NativeRuntime;
  *
- *     $runtime = new NativeRuntime();
- *     $runtime->sleep(250); // blocks the process for 250 ms: there is no loop to yield to
+ * $runtime = new NativeRuntime();
+ * $started = hrtime(true);
+ * $runtime->sleep(20);   // blocks the process: there is no loop to yield to
+ *
+ * assert((hrtime(true) - $started) / 1e6 >= 19.0);
+ * assert($runtime->name === 'native' && !$runtime->supportsCoroutines());
+ * ```
  *
  * References: ADR-003 (Position in the dependency graph); PHP manual,
  * usleep().

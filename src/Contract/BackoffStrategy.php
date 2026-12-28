@@ -27,8 +27,19 @@ namespace KaririCode\AsyncPrimitives\Contract;
  *
  * Example:
  *
- *     // $attempt calls have failed; the wait never exceeds $backoff->maxDelayMs
- *     usleep($backoff->calculateDelay($attempt) * 1_000);
+ * ```php
+ * use KaririCode\AsyncPrimitives\Contract\BackoffStrategy;
+ * use KaririCode\AsyncPrimitives\Core\Retry\FixedBackoff;
+ * use KaririCode\AsyncPrimitives\Core\Retry\LinearBackoff;
+ *
+ * $waits = static fn (BackoffStrategy $backoff): array => array_map(
+ *     $backoff->calculateDelay(...),
+ *     [1, 2, 3, 4],
+ * );
+ *
+ * assert($waits(new LinearBackoff(baseDelayMs: 100, maxDelayMs: 300)) === [100, 200, 300, 300]);
+ * assert($waits(new FixedBackoff(250)) === [250, 250, 250, 250]);
+ * ```
  *
  * References: ADR-004 (Contract Retry Policy); Brooker, "Exponential
  * Backoff And Jitter", AWS Architecture Blog (2015).

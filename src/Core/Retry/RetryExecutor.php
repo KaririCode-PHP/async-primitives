@@ -32,11 +32,19 @@ use KaririCode\Contract\Resilience\RetryPolicy;
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Core\Retry\ExponentialBackoff;
- *     use KaririCode\AsyncPrimitives\Core\Retry\RetryExecutor;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\Retry\ExponentialBackoff;
+ * use KaririCode\AsyncPrimitives\Core\Retry\RetryExecutor;
  *
- *     $retry = new RetryExecutor(new ExponentialBackoff(baseDelayMs: 100, maxDelayMs: 2_000));
- *     $rates = $retry->execute(static fn (): array => $client->fetchRates(), maxAttempts: 4); // RetryFailedException after 4 failures
+ * $retry = new RetryExecutor(new ExponentialBackoff(baseDelayMs: 5, maxDelayMs: 20));
+ * $calls = 0;
+ *
+ * $status = $retry->execute(static function () use (&$calls): string {
+ *     return ++$calls < 3 ? throw new \RuntimeException('gateway busy') : 'captured';
+ * }, maxAttempts: 4);
+ *
+ * assert($status === 'captured' && $calls === 3);
+ * ```
  *
  * References: ADR-004 (Contract Retry Policy); ADR-011 (retry by
  * category); ADR-013 (the instruction lane); kariricode/contract

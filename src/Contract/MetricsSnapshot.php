@@ -18,10 +18,18 @@ namespace KaririCode\AsyncPrimitives\Contract;
  *
  * Example:
  *
- *     $snapshot = $metrics->snapshot();
- *     foreach ($snapshot->counters as $metric => $count) {
- *         printf("%s=%d at %s\n", $metric, $count, $snapshot->capturedAt->format(DATE_ATOM));
- *     }
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\Monitor\InMemoryMetricsCollector;
+ *
+ * $metrics = new InMemoryMetricsCollector();
+ * $metrics->increment('orders.placed');
+ * $snapshot = $metrics->snapshot();
+ * $metrics->increment('orders.placed');
+ *
+ * // what an exporter reads does not move under it
+ * assert($snapshot->counters === ['orders.placed' => 1]);
+ * assert($metrics->snapshot()->counters === ['orders.placed' => 2]);
+ * ```
  *
  * References: ADR-006 (Time and Randomness); OpenTelemetry metrics data
  * model.

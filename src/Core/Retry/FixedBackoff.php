@@ -20,9 +20,14 @@ use KaririCode\AsyncPrimitives\Exception\InvalidConfigurationException;
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Core\Retry\FixedBackoff;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\Retry\FixedBackoff;
  *
- *     $backoff = new FixedBackoff(delayMs: 250); // every retry waits 250 ms
+ * $backoff = new FixedBackoff(delayMs: 250);
+ *
+ * assert($backoff->calculateDelay(1) === 250 && $backoff->calculateDelay(9) === 250);
+ * assert(!$backoff->hasJitter());
+ * ```
  *
  * References: ADR-004 (Contract Retry Policy).
  *

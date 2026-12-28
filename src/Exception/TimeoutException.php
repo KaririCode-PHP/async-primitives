@@ -29,11 +29,24 @@ use KaririCode\Exception\RuntimeException;
  *
  * Example:
  *
- *     try {
- *         $report = $timeouts->execute(static fn (): Report => $builder->build(), 2.0);
- *     } catch (TimeoutException $e) {
- *         $e->operationCompleted;   // true: the report was built, too late
- *     }
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\Timeout\TimeoutExecutor;
+ * use KaririCode\AsyncPrimitives\Exception\TimeoutException;
+ *
+ * $sent = false;
+ *
+ * try {
+ *     new TimeoutExecutor()->execute(static function () use (&$sent): void {
+ *         usleep(20_000);
+ *         $sent = true;
+ *     }, overrideSeconds: 0.01);
+ * } catch (TimeoutException $refused) {
+ *     // finished late: the e-mail did go out, so do not send it again
+ *     assert($refused->operationCompleted && $sent);
+ * }
+ *
+ * assert(isset($refused));
+ * ```
  *
  * References: KaririCode Spec V4.3.3 §8.4; ADR-007; ADR-009 (Timeouts);
  * ADR-012; KaririCode Specification ADR-001.

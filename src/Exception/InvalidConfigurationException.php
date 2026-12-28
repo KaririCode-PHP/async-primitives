@@ -28,7 +28,20 @@ use KaririCode\Exception\ErrorCode;
  *
  * Example:
  *
- *     new PoolConfiguration(minSize: 5, maxSize: 2);   // InvalidConfigurationException 1450
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\Pool\PoolConfiguration;
+ * use KaririCode\AsyncPrimitives\Exception\AsyncCode;
+ * use KaririCode\AsyncPrimitives\Exception\InvalidConfigurationException;
+ *
+ * try {
+ *     new PoolConfiguration(minSize: 5, maxSize: 2);
+ * } catch (InvalidConfigurationException $refused) {
+ *     assert($refused->errorCode === AsyncCode::InvalidConfiguration);
+ *     assert($refused->field === 'minSize' && $refused->other === 'maxSize');
+ * }
+ *
+ * assert(isset($refused));
+ * ```
  *
  * References: KaririCode Spec V4.3.3 §6, §8.4; ADR-007; ADR-004 (backoff
  * bounds); ADR-009 (time limits); ADR-014 (the deprecated constructor).

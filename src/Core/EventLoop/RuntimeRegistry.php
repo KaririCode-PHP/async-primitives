@@ -27,10 +27,15 @@ use KaririCode\AsyncPrimitives\Contract\AsyncRuntime;
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Core\EventLoop\RuntimeRegistry;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\EventLoop\RuntimeRegistry;
  *
- *     $registry = new RuntimeRegistry($swooleRuntime); // the first available candidate wins, else native
- *     printf("running on %s\n", $registry->detect()->name);
+ * $registry = new RuntimeRegistry();   // pass adapters for other runtimes, the preferred one first
+ *
+ * assert($registry->detect()->name === 'native');
+ * assert($registry->capabilities()['timers'] === true);
+ * assert($registry->capabilities()['coroutines'] === false);
+ * ```
  *
  * References: ADR-003 (Position in the dependency graph); KaririCode Spec
  * V4.3.3 §12.

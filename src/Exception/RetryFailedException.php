@@ -24,12 +24,22 @@ use KaririCode\Exception\RuntimeException;
  *
  * Example:
  *
- *     try {
- *         $rates = $retry->execute(static fn (): array => $client->fetchRates(), maxAttempts: 4);
- *     } catch (RetryFailedException $e) {
- *         $e->attempts;        // 4
- *         $e->getPrevious();   // the last failure
- *     }
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\Retry\FixedBackoff;
+ * use KaririCode\AsyncPrimitives\Core\Retry\RetryExecutor;
+ * use KaririCode\AsyncPrimitives\Exception\RetryFailedException;
+ *
+ * $retry = new RetryExecutor(new FixedBackoff(5));
+ *
+ * try {
+ *     $retry->execute(static fn () => throw new \RuntimeException('gateway busy'), maxAttempts: 3);
+ * } catch (RetryFailedException $refused) {
+ *     assert($refused->attempts === 3);
+ *     assert($refused->getPrevious()?->getMessage() === 'gateway busy');
+ * }
+ *
+ * assert(isset($refused));
+ * ```
  *
  * References: KaririCode Spec V4.3.3 §8.4; ADR-004, ADR-007; ADR-013 (two
  * codes until 6.0.0).

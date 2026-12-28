@@ -19,16 +19,39 @@ namespace KaririCode\AsyncPrimitives\Contract;
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Contract\HealthChecker;
- *     use KaririCode\AsyncPrimitives\Contract\PoolableResource;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Contract\HealthChecker;
+ * use KaririCode\AsyncPrimitives\Contract\PoolableResource;
+ * use KaririCode\AsyncPrimitives\Core\Pool\GenericPool;
  *
- *     final class PingHealthChecker implements HealthChecker
+ * // lends a session again only while its token has not been revoked
+ * $revocationCheck = new class implements HealthChecker {
+ *     public array $revoked = [];
+ *
+ *     public function check(PoolableResource $resource): bool
  *     {
- *         public function check(PoolableResource $resource): bool
- *         {
- *             return $resource->isHealthy(); // or a cheap query against it
- *         }
+ *         return !in_array($resource->id, $this->revoked, true);
  *     }
+ * };
+ *
+ * $next = 0;
+ * $pool = new GenericPool(static function () use (&$next): PoolableResource {
+ *     return new class ('session-' . ++$next) implements PoolableResource {
+ *         public function __construct(public readonly string $id) {}
+ *         public function isHealthy(): bool
+ *         {
+ *             return true;
+ *         }
+ *         public function reset(): void {}
+ *         public function close(): void {}
+ *     };
+ * }, healthChecker: $revocationCheck);
+ *
+ * $pool->release($pool->acquire());
+ * $revocationCheck->revoked = ['session-1'];
+ *
+ * assert($pool->acquire()->id === 'session-2');
+ * ```
  *
  * References: ADR-010 (Pool lending rules).
  *

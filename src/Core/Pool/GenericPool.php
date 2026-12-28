@@ -36,15 +36,31 @@ use Psr\Clock\ClockInterface;
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Core\Pool\GenericPool;
- *     use KaririCode\AsyncPrimitives\Core\Pool\PoolConfiguration;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Contract\PoolableResource;
+ * use KaririCode\AsyncPrimitives\Core\Pool\GenericPool;
+ * use KaririCode\AsyncPrimitives\Core\Pool\PoolConfiguration;
  *
- *     $pool = new GenericPool(
- *         static fn (): DatabaseConnection => DatabaseConnection::open($dsn),
- *         new PoolConfiguration(minSize: 2, maxSize: 10, maxIdleTimeSec: 300),
- *     );
- *     $connection = $pool->acquire(); // PoolExhaustedException when all 10 are on loan
- *     $pool->release($connection);
+ * $next = 0;
+ * $pool = new GenericPool(static function () use (&$next): PoolableResource {
+ *     return new class ('db-' . ++$next) implements PoolableResource {
+ *         public function __construct(public readonly string $id) {}
+ *         public function isHealthy(): bool
+ *         {
+ *             return true;
+ *         }
+ *         public function reset(): void {}
+ *         public function close(): void {}
+ *     };
+ * }, new PoolConfiguration(minSize: 2, maxSize: 3, warmupOnCreate: true));
+ *
+ * $first = $pool->acquire();
+ *
+ * assert($first->id === 'db-1' && $pool->size === 2);
+ * $pool->release($first);
+ * $pool->close();
+ * assert($pool->size === 0 && $pool->statistics->totalDestroyed === 2);
+ * ```
  *
  * References: ADR-010 (Pool lending rules); ADR-006 (Time and Randomness);
  * ADR-007 (Exceptions and the AP code block); HikariCP idleTimeout.

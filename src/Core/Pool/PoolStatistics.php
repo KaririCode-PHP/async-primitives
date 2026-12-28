@@ -22,8 +22,28 @@ namespace KaririCode\AsyncPrimitives\Core\Pool;
  *
  * Example:
  *
- *     $stats = $pool->statistics;
- *     printf("%d acquisitions, %d resources created\n", $stats->totalAcquisitions, $stats->totalCreated);
+ * ```php
+ * use KaririCode\AsyncPrimitives\Contract\PoolableResource;
+ * use KaririCode\AsyncPrimitives\Core\Pool\GenericPool;
+ * use KaririCode\AsyncPrimitives\Core\Pool\PoolConfiguration;
+ *
+ * $pool = new GenericPool(static fn (): PoolableResource => new class implements PoolableResource {
+ *     public string $id = 'grpc-1';
+ *     public function isHealthy(): bool
+ *     {
+ *         return true;
+ *     }
+ *     public function reset(): void {}
+ *     public function close(): void {}
+ * }, new PoolConfiguration(minSize: 0, maxSize: 1));
+ *
+ * $pool->release($pool->acquire());
+ * $pool->release($pool->acquire());
+ *
+ * assert($pool->statistics->totalAcquisitions === 2);
+ * assert($pool->statistics->totalCreated === 1);
+ * assert($pool->statistics->successRate === 1.0);
+ * ```
  *
  * References: ADR-002 (readonly vs final class + private(set)); ADR-010
  * (Pool lending rules).

@@ -30,12 +30,21 @@ namespace KaririCode\AsyncPrimitives\Contract;
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Core\EventLoop\RuntimeRegistry;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\EventLoop\RuntimeRegistry;
  *
- *     $runtime = (new RuntimeRegistry())->detect();
- *     if ($runtime->supportsTimers()) {
- *         $timer = $runtime->delay(500, static fn () => $cache->refresh());
- *     }
+ * $runtime = new RuntimeRegistry()->detect();
+ * $refreshed = false;
+ *
+ * if ($runtime->supportsTimers()) {
+ *     // plain PHP has no loop: delay() waits the 10 ms and runs the callback before returning
+ *     $runtime->delay(10, static function () use (&$refreshed): void {
+ *         $refreshed = true;
+ *     });
+ * }
+ *
+ * assert($refreshed);
+ * ```
  *
  * References: ADR-003 (the runtime contract sits below the event loop);
  * PHP manual, usleep() and Fibers.

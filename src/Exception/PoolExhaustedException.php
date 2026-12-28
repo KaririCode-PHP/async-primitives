@@ -22,11 +22,31 @@ use KaririCode\Exception\RuntimeException;
  *
  * Example:
  *
- *     try {
- *         $connection = $pool->acquire();
- *     } catch (PoolExhaustedException $e) {
- *         $response = new Response(503);   // $e->activeCount of $e->maxSize in use
+ * ```php
+ * use KaririCode\AsyncPrimitives\Contract\PoolableResource;
+ * use KaririCode\AsyncPrimitives\Core\Pool\GenericPool;
+ * use KaririCode\AsyncPrimitives\Core\Pool\PoolConfiguration;
+ * use KaririCode\AsyncPrimitives\Exception\PoolExhaustedException;
+ *
+ * $pool = new GenericPool(static fn (): PoolableResource => new class implements PoolableResource {
+ *     public string $id = 'db-1';
+ *     public function isHealthy(): bool
+ *     {
+ *         return true;
  *     }
+ *     public function reset(): void {}
+ *     public function close(): void {}
+ * }, new PoolConfiguration(minSize: 0, maxSize: 1));
+ * $pool->acquire();
+ *
+ * try {
+ *     $pool->acquire();
+ * } catch (PoolExhaustedException $refused) {
+ *     assert($refused->activeCount === 1 && $refused->maxSize === 1);
+ * }
+ *
+ * assert(isset($refused));
+ * ```
  *
  * References: KaririCode Spec V4.3.3 §8.4; ADR-007; ADR-010 (Pool lending
  * rules).

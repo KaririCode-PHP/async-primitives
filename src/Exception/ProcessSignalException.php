@@ -27,7 +27,18 @@ use KaririCode\Exception\ErrorCode;
  *
  * Example:
  *
- *     throw ProcessSignalException::pcntlUnavailable(SIGTERM);
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\Process\SignalHandler;
+ * use KaririCode\AsyncPrimitives\Exception\ProcessSignalException;
+ *
+ * try {
+ *     new SignalHandler()->on(SIGKILL, static fn () => null);
+ * } catch (ProcessSignalException $refused) {
+ *     assert($refused->signal === SIGKILL);
+ * }
+ *
+ * assert(isset($refused));
+ * ```
  *
  * References: PHP manual, pcntl_signal(); KaririCode Spec V4.3.3 §8.4;
  * ADR-007; ADR-014 (the deprecated constructor).
