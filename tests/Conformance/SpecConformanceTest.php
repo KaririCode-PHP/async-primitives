@@ -381,7 +381,7 @@ final class SpecConformanceTest extends TestCase
             [
                 'php' => '^8.4',
                 'kariricode/contract' => '^2.14.1',
-                'kariricode/exception' => '^2.1 || ^3.0',
+                'kariricode/exception' => '^3.0',
                 'psr/clock' => '^1.0',
             ],
             $composer['require'],

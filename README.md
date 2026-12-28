@@ -104,7 +104,7 @@ to a backend if it has one.
 
 - PHP ^8.4
 - [kariricode/contract](https://github.com/KaririCode-PHP/contract) ^2.14.1
-- [kariricode/exception](https://github.com/KaririCode-PHP/exception) ^2.1 || ^3.0
+- [kariricode/exception](https://github.com/KaririCode-PHP/exception) ^3.0
 - [psr/clock](https://packagist.org/packages/psr/clock) ^1.0
 - `ext-pcntl`, optional: without it a time limit cannot interrupt the code it
   guards, and no signal is caught
@@ -403,8 +403,8 @@ The ASVS 5.0 requirements, one by one, with the tests behind them:
 
 The 42 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.11.0 §32.3). A member to be removed is deprecated first, in a minor release, with its replacement named in its `@deprecated` tag, and goes in the next major ([ADR-013](docs/adr/ADR-013-specification-4-8-1.md) lists those of 5.1.0). Message texts, performance and cache or serialized formats are not part of the promise.
 
-Both `kariricode/exception` 2.x, from 2.1, and 3.x are supported; the exception
-classes and codes of this package are the same with either
+From 5.2.0 on, `kariricode/exception` 3.x is required. The exception classes and
+codes of this package are the same as with 2.x
 ([evidence](docs/quality/EXCEPTION-3-COMPATIBILITY.md)).
 
 ## Development
@@ -455,7 +455,7 @@ of `PHP_INI_SCAN_DIR`; the reason and the measurements are in
 | [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md) | the gates of Specification 4.8.1, measured |
 | [QD-V460-COMPLIANCE](docs/quality/QD-V460-COMPLIANCE.md) | the gates of Specification 4.6.0, measured |
 | [Quality report](docs/quality/QD-V433-COMPLIANCE.md) | Spec V4.3.3 gates and deviations |
-| [Exception 3 compatibility](docs/quality/EXCEPTION-3-COMPATIBILITY.md) | `kariricode/exception` 2.x and 3.x, measured |
+| [Exception 3 compatibility](docs/quality/EXCEPTION-3-COMPATIBILITY.md) | Historical: the checks with `kariricode/exception` 2.x and 3.x, before 5.2.0 required 3.x |
 | [Security policy](SECURITY.md) | reporting, threat model |
 
 ## Security
