@@ -7,6 +7,7 @@ namespace KaririCode\AsyncPrimitives\Tests\Unit\Core\Timeout;
 use KaririCode\AsyncPrimitives\Core\Timeout\TimeoutConfiguration;
 use KaririCode\AsyncPrimitives\Core\Timeout\TimeoutExecutor;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -60,6 +61,7 @@ final class TimeoutExecutorTest extends TestCase
         self::assertSame('API call timed out', $config->message);
     }
 
+    #[Group('fail-closed')]
     #[\PHPUnit\Framework\Attributes\RequiresFunction('pcntl_alarm')]
     #[Test]
     public function hardModeInterruptsALongOperation(): void
@@ -112,6 +114,7 @@ final class TimeoutExecutorTest extends TestCase
         self::assertGreaterThanOrEqual(28, $outerRemaining);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function insideAFiberALateResultIsReportedAsNotInterrupted(): void
     {

@@ -28,11 +28,19 @@ use Psr\Clock\ClockInterface;
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Core\Monitor\InMemoryMetricsCollector;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\Monitor\InMemoryMetricsCollector;
  *
- *     $metrics = new InMemoryMetricsCollector();
- *     $metrics->recordLatency('db.query', 12.5);
- *     $p95 = $metrics->tracker('db.query')?->p95(); // null until the operation is recorded
+ * $metrics = new InMemoryMetricsCollector();
+ * foreach ([12.5, 8.0, 40.0] as $duration) {
+ *     $metrics->recordLatency('db.query', $duration);
+ * }
+ * $metrics->gauge('db.connections', 4);
+ *
+ * assert($metrics->tracker('db.query')?->p95() === 40.0);
+ * assert($metrics->snapshot()->gauges === ['db.connections' => 4]);
+ * assert($metrics->tracker('cache.get') === null);
+ * ```
  *
  * References: ADR-006 (Time and Randomness); Prometheus, "Metric and label
  * naming".

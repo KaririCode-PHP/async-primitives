@@ -21,10 +21,23 @@ use KaririCode\AsyncPrimitives\Exception\InvalidConfigurationException;
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Core\Timeout\TimeoutConfiguration;
- *     use KaririCode\AsyncPrimitives\Core\Timeout\TimeoutExecutor;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\Timeout\TimeoutConfiguration;
+ * use KaririCode\AsyncPrimitives\Core\Timeout\TimeoutExecutor;
+ * use KaririCode\AsyncPrimitives\Exception\TimeoutException;
  *
- *     $timeouts = new TimeoutExecutor(new TimeoutConfiguration(defaultSeconds: 5.0, message: 'invoice render'));
+ * $timeouts = new TimeoutExecutor(
+ *     new TimeoutConfiguration(defaultSeconds: 0.01, message: 'invoice render'),
+ * );
+ *
+ * try {
+ *     $timeouts->execute(static fn () => usleep(20_000));
+ * } catch (TimeoutException $refused) {
+ *     assert($refused->operation === 'invoice render');
+ * }
+ *
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-002 (readonly vs final class + private(set)); ADR-009
  * (Timeouts).

@@ -22,26 +22,31 @@ namespace KaririCode\AsyncPrimitives\Contract;
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Contract\PoolableResource;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Contract\PoolableResource;
+ * use KaririCode\AsyncPrimitives\Core\Pool\GenericPool;
  *
- *     final class DatabaseConnection implements PoolableResource
+ * $cart = new class implements PoolableResource {
+ *     public string $id = 'buffer-1';
+ *     public array $items = [];
+ *     public function isHealthy(): bool
  *     {
- *         public function __construct(public readonly string $id, private \PDO $pdo) {}
- *
- *         public function isHealthy(): bool
- *         {
- *             return $this->pdo->query('SELECT 1') !== false;
- *         }
- *
- *         public function reset(): void
- *         {
- *             if ($this->pdo->inTransaction()) {
- *                 $this->pdo->rollBack(); // nothing of the last borrower survives
- *             }
- *         }
- *
- *         public function close(): void {}
+ *         return true;
  *     }
+ *     public function reset(): void
+ *     {
+ *         $this->items = [];   // nothing of the last borrower survives
+ *     }
+ *     public function close(): void {}
+ * };
+ * $pool = new GenericPool(static fn (): PoolableResource => $cart);
+ *
+ * $borrowed = $pool->acquire();
+ * $borrowed->items[] = 'sku-A1';
+ * $pool->release($borrowed);
+ *
+ * assert($pool->acquire()->items === []);
+ * ```
  *
  * References: ADR-010 (Pool lending rules).
  *

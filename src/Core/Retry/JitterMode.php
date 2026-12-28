@@ -17,10 +17,16 @@ namespace KaririCode\AsyncPrimitives\Core\Retry;
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Core\Retry\JitteredBackoff;
- *     use KaririCode\AsyncPrimitives\Core\Retry\JitterMode;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\Retry\JitteredBackoff;
+ * use KaririCode\AsyncPrimitives\Core\Retry\JitterMode;
  *
- *     $backoff = new JitteredBackoff(baseDelayMs: 100, maxDelayMs: 10_000, mode: JitterMode::Equal);
+ * // Equal keeps at least half of the exponential wait, here 800 ms on the fourth attempt
+ * $backoff = new JitteredBackoff(baseDelayMs: 100, mode: JitterMode::Equal);
+ * $wait = $backoff->calculateDelay(4);
+ *
+ * assert($wait >= 400 && $wait <= 800);
+ * ```
  *
  * References: ADR-004 (Contract Retry Policy); Brooker, "Exponential
  * Backoff And Jitter", AWS Architecture Blog (2015).

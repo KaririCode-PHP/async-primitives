@@ -17,6 +17,7 @@ use KaririCode\Exception\Category;
 use KaririCode\Exception\CodeBlock;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -140,6 +141,7 @@ final class ExceptionCatalogueTest extends TestCase
         }
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function quotedValuesCannotBreakTheLogLine(): void
     {

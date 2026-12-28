@@ -8,13 +8,14 @@ use KaririCode\AsyncPrimitives\Exception\InvalidConfigurationException;
 use KaririCode\AsyncPrimitives\Exception\TimeoutException;
 
 /**
- * Runs an operation under a time limit.
+ * Stops a caller from waiting without end for a slow operation: interrupts it at
+ * the limit, or reports that it finished late.
  *
  * Hard mode (ext-pcntl, outside a Fiber): a SIGALRM interrupts the
  * operation by throwing TimeoutException::exceeded() (1200) from wherever it
  * is. The alarm has one-second resolution, so limits round up to whole
  * seconds; code blocked in a C call without its own timeout is interrupted
- * when control returns to PHP. The previous SIGALRM handler, async-signal
+ * when control returns to PHP, with the effects of that call done. The previous SIGALRM handler, async-signal
  * setting and any outer alarm (nested execute() calls) are restored
  * afterwards.
  *
@@ -43,10 +44,16 @@ use KaririCode\AsyncPrimitives\Exception\TimeoutException;
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Core\Timeout\TimeoutExecutor;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\Timeout\TimeoutConfiguration;
+ * use KaririCode\AsyncPrimitives\Core\Timeout\TimeoutExecutor;
  *
- *     $timeouts = new TimeoutExecutor();
- *     $report = $timeouts->execute(static fn (): string => $renderer->render(), overrideSeconds: 10.0); // TimeoutException past 10 s
+ * $timeouts = new TimeoutExecutor(new TimeoutConfiguration(defaultSeconds: 5.0));
+ *
+ * $total = $timeouts->execute(static fn (): int => 3 * 990, overrideSeconds: 2.0);
+ *
+ * assert($total === 2970);
+ * ```
  *
  * References: ADR-009 (Timeouts); ADR-006 (Time and Randomness: hrtime()
  * for the elapsed time); PHP manual, pcntl_alarm() and pcntl_async_signals().

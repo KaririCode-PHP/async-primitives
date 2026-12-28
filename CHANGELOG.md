@@ -6,6 +6,51 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [5.1.3] — 2026-12-28
+
+### Fixed
+
+- A retry wait or `NativeRuntime::sleep()` above 71 minutes lasts as long as asked.
+  It wrapped around and became short, so a long Retry-After led to retries at
+  once; a huge one ended in a `TypeError` that hid the failure.
+- `GenericPool` keeps `maxSize` when the factory, the health check, `reset()` or
+  `close()` suspends a fiber. Other fibers could open more resources meanwhile.
+  A fiber abandoned inside one of these calls gives its room back.
+- `GenericPool` closes the resources a failed warm-up had opened, and the one
+  whose health checker throws; a `release()` during `close()` no longer closes a
+  resource twice.
+- `GenericPool` counts a resource in `$statistics->totalCreated` only after the
+  factory returned it; a factory that throws no longer counts.
+- `kariricode/exception` 3.x is accepted beside 2.x (`^2.1 || ^3.0`); the public
+  API and its deprecations do not change.
+
+### Changed
+
+- Development only: KaririCode DevKit 1.15.0 with its own cognitive complexity
+  rule (Specification 4.10.1, E-099), at most 15 per method; CI checks the signed
+  tag, the digest and the attestation of the tool.
+- The tests of the security controls form the `fail-closed` group, which
+  `composer security` runs.
+- The package declares KaririCode Specification 4.11.0 (`extra.kariricode.spec`), and its quality
+  record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md). CI runs the gates with
+  KaririCode DevKit 1.15.0, pinned by version and SHA-256.
+
+### Documentation
+
+- `RetryExecutor` and `RetryStrategy` state that a budget of one attempt
+  rethrows every failure as it was thrown.
+- The README states that a time limit inside another one can postpone the outer
+  one, and `SECURITY.md` names the tests as they are called now.
+- The README opens with what the library is for, its use cases and its feature
+  families (Specification 4.11.0 §17.2, E-101).
+
+## [5.1.2] — 2026-12-20
+
+### Documentation
+
+- Route private vulnerability reports to security@kariricode.org and clarify the
+  support boundaries in `SECURITY.md`. No runtime changes.
+
 ## [5.1.1] — 2026-12-17
 
 ### Added
@@ -247,5 +292,12 @@ Delivered as tarballs and never published:
   helpers, metrics, runtime detection and process signals extracted from
   kariricode/async, kariricode/queue and kariricode/eventloop.
 
-[Unreleased]: https://github.com/KaririCode-PHP/async-primitives/compare/v4.1.0...HEAD
+[Unreleased]: https://github.com/KaririCode-PHP/async-primitives/compare/v5.1.3...HEAD
+[5.1.3]: https://github.com/KaririCode-PHP/async-primitives/compare/v5.1.2...v5.1.3
+[5.1.2]: https://github.com/KaririCode-PHP/async-primitives/compare/v5.1.1...v5.1.2
+[5.1.1]: https://github.com/KaririCode-PHP/async-primitives/compare/v5.1.0...v5.1.1
+[5.1.0]: https://github.com/KaririCode-PHP/async-primitives/compare/v5.0.0...v5.1.0
+[5.0.0]: https://github.com/KaririCode-PHP/async-primitives/compare/v4.3.0...v5.0.0
+[4.3.0]: https://github.com/KaririCode-PHP/async-primitives/compare/v4.2.0...v4.3.0
+[4.2.0]: https://github.com/KaririCode-PHP/async-primitives/compare/v4.1.0...v4.2.0
 [4.1.0]: https://github.com/KaririCode-PHP/async-primitives/releases/tag/v4.1.0

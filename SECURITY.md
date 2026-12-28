@@ -27,6 +27,24 @@ Report it privately through GitHub's
 or by e-mail to [security@kariricode.org](mailto:security@kariricode.org). Please do not open a public
 issue.
 
+## Risk-based remediation targets
+
+For supported releases, a confirmed vulnerability in this package, in a runtime
+dependency or in the tools that build a release is corrected within these
+calendar days, counted from the day its severity is confirmed (ASVS 5.0 V15.1.1):
+
+| Priority | Remediation target |
+|---|---|
+| Critical or actively exploited | Immediate triage; within 7 days |
+| High | Within 30 days |
+| Medium | Within 90 days |
+| Low | Within 180 days |
+
+They are targets, not guarantees. Specification §24.6 applies as well: a report is
+acknowledged within 7 days and triaged within 14, in private, and disclosure is
+coordinated. A stricter deadline of another policy comes first. An exception
+records its reason, the mitigation, an owner and an expiry date.
+
 ## Threat model
 
 The package runs inside the application's own process: it calls the
@@ -68,9 +86,9 @@ gives the reasoning. Requirement texts:
 
 | Requirement | Level | What the package does | Left to the application | Evidence |
 |---|---|---|---|---|
-| V2.2.1 input validation | 1 | configurations that break their bounds are refused; time limits must be finite and above 0; signal numbers outside the platform's range, SIGKILL and SIGSTOP are refused before PHP would end the process | — | `testAConfigurationThatBreaksItsBoundsIsRefused`, `testATimeoutIsPositive`, `testANumberOutsideThePlatformRangeIsRefused`, `testSigkillAndSigstopAreRefusedBeforePhpWouldEndTheProcess` |
-| V8.4.1 cross-tenant controls | 2 | a pooled resource is never lent to two borrowers: loans are tracked by identity and a second release does nothing; `release()` resets the resource at once and closes it when the reset fails, so one borrower's session state never reaches the next | implement `reset()` so it clears transactions, session variables and locks | `testASecondReleaseCannotLendOneResourceToTwoBorrowers`, `testLoansAreTrackedByIdentityNotById`, `testAReleasedResourceIsResetAtOnceNotWhenItIsLentAgain`, `testAResourceWhoseResetFailsIsClosedInsteadOfKept` |
-| V11.5.1 CSPRNG | 2 | jitter draws from an injected `Random\Randomizer`, the secure engine by default; nothing reads weak randomness | — | `testReadsNoWallClockFloatAndNoWeakRandomness`, `testReadsTimeAndRandomnessOnlyThroughInjectedServices` |
-| V15.2.2 resource-demanding functionality | 2 | `maxSize` caps the pool and `acquire()` fails at once when it is exhausted (1100); idle or unhealthy resources are closed, not lent; time limits bound an operation and a limit that could not interrupt is reported (1201), never ignored | set socket and stream timeouts for I/O blocked in C calls | `testExhaustedPoolThrowsException`, `testAResourceIdleLongerThanTheLimitIsClosedInsteadOfLent`, `testHardModeInterruptsALongOperation`, `testInsideAFiberALateResultIsReportedAsNotInterrupted` |
+| V2.2.1 input validation | 1 | configurations that break their bounds are refused; time limits must be finite and above 0; signal numbers outside the platform's range, SIGKILL and SIGSTOP are refused before PHP would end the process | — | `aConfigurationThatBreaksItsBoundsIsRefused`, `aTimeoutIsPositive`, `aNumberOutsideThePlatformRangeIsRefused`, `sigkillAndSigstopAreRefusedBeforePhpWouldEndTheProcess` |
+| V8.4.1 cross-tenant controls | 2 | a pooled resource is never lent to two borrowers: loans are tracked by identity and a second release does nothing; `release()` resets the resource at once and closes it when the reset fails, so one borrower's session state never reaches the next | implement `reset()` so it clears transactions, session variables and locks | `aSecondReleaseCannotLendOneResourceToTwoBorrowers`, `loansAreTrackedByIdentityNotById`, `aReleasedResourceIsResetAtOnceNotWhenItIsLentAgain`, `aResourceWhoseResetFailsIsClosedInsteadOfKept` |
+| V11.5.1 CSPRNG | 2 | jitter draws from an injected `Random\Randomizer`, the secure engine by default; nothing reads weak randomness | — | `readsNoWallClockFloatAndNoWeakRandomness`, `readsTimeAndRandomnessOnlyThroughInjectedServices` |
+| V15.2.2 resource-demanding functionality | 2 | `maxSize` caps the pool and `acquire()` fails at once when it is exhausted (1100); idle or unhealthy resources are closed, not lent; time limits bound an operation and a limit that could not interrupt is reported (1201), never ignored | set socket and stream timeouts for I/O blocked in C calls | `exhaustedPoolThrowsException`, `aResourceBeingOpenedAlreadyTakesItsRoom`, `aResourceInTransitionKeepsItsRoom`, `aResourceIdleLongerThanTheLimitIsClosedInsteadOfLent`, `hardModeInterruptsALongOperation`, `insideAFiberALateResultIsReportedAsNotInterrupted` |
 | V16.4.1 log injection | 2 | messages are fixed text; names go through `quote()`, which escapes control characters (ADR-007) | — | `ExceptionCatalogueTest::quotedValuesCannotBreakTheLogLine` |
-| V16.5.2 external resource failures | 2 | retries use jittered backoff within a capped budget and honour a breaker's Retry-After; validation, configuration and programming errors are not retried and keep their type | — | `testANonRuntimeFamilyIsNeverRetried`, `testTheDefaultExecutorDoesNotRetryAConfigurationFailure`, `testRetriableFailuresThatOutlastTheBudgetEndInRetryFailed` |
+| V16.5.2 external resource failures | 2 | retries use jittered backoff within a capped budget and honour a breaker's Retry-After; validation, configuration and programming errors are not retried and keep their type | — | `aNonRuntimeFamilyIsNeverRetried`, `theDefaultExecutorDoesNotRetryAConfigurationFailure`, `retriableFailuresThatOutlastTheBudgetEndInRetryFailed`, `aVeryLongRetryAfterIsWaitedForInsteadOfRetriedAtOnce` |

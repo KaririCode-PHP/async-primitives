@@ -33,11 +33,20 @@ use KaririCode\Exception\Category;
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Core\Retry\JitteredBackoff;
- *     use KaririCode\AsyncPrimitives\Core\Retry\RetryConfiguration;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\Retry\JitteredBackoff;
+ * use KaririCode\AsyncPrimitives\Core\Retry\RetryConfiguration;
  *
- *     $transientOnly = new RetryConfiguration(new JitteredBackoff(), maxAttempts: 5);
- *     $deadlocksOnly = new RetryConfiguration(new JitteredBackoff(), isRetriable: static fn (\Throwable $e): bool => $e instanceof \PDOException && $e->getCode() === '40001');
+ * $transientOnly = new RetryConfiguration(new JitteredBackoff(), maxAttempts: 5);
+ * $busyOnly = new RetryConfiguration(
+ *     new JitteredBackoff(),
+ *     isRetriable: static fn (\Throwable $error): bool => $error->getMessage() === 'busy',
+ * );
+ *
+ * assert($transientOnly->shouldRetry(new \RuntimeException('connection reset')));
+ * assert(!$transientOnly->shouldRetry(new \TypeError('wrong type')));
+ * assert(!$busyOnly->shouldRetry(new \RuntimeException('connection reset')));
+ * ```
  *
  * References: ADR-002 (readonly vs final class + private(set)); ADR-004
  * (Contract Retry Policy); ADR-011 (retry by category); ADR-013 (the

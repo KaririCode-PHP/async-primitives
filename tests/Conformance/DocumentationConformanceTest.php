@@ -26,7 +26,7 @@ final class DocumentationConformanceTest extends TestCase
         'events' => '/->dispatch\(|->on(?:Job|Worker|Queue)\w*\(|->emit\(|\$this->events\b/',
         'metrics' => '/->(?:increment|gauge|recordLatency)\(/',
         'log' => '/\berror_log\(|->log\(|fwrite\(\s*STDERR/',
-        'process' => '/\bpcntl_(?!strsignal\b)\w+\(|\bposix_kill\(|\busleep\(|(?<![\w>:$])sleep\(|Fiber::suspend\(|new\s+\\\\?Fiber\(/',
+        'process' => '/\bpcntl_(?!strsignal\b)\w+\(|\bposix_kill\(|\busleep\(|\btime_nanosleep\(|(?<![\w>:$])sleep\(|Fiber::suspend\(|new\s+\\\\?Fiber\(/',
         'loop' => '/\$this->loop->(?:delay|defer|repeat|onReadable|onWritable|onSignal|queue|run|stop)\(|->(?:delay|defer|repeat)\(\s*[\$\d]/',
         'streams' => '/\bstream_select\(|\bfopen\(|\bfwrite\(|\bfread\(/',
         'swoole' => '/\\\\?Swoole\\\\/',

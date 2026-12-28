@@ -63,7 +63,7 @@ around the policy:
   `shouldRetry($error, 1)` question to be meaningful; `BackoffRetryPolicy`
   is, unless its backoff is decorrelated jitter shared between concurrent
   sequences.
-- `run()` waits with `usleep()`, blocking the process; inside an event loop
+- `run()` waits with `NativeRuntime::sleep()`, blocking the process; inside an event loop
   use the loop's timers instead.
 
 ## Alternatives Considered

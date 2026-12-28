@@ -22,11 +22,23 @@ namespace KaririCode\AsyncPrimitives\Contract;
  *
  * Example:
  *
+ * ```php
+ * use KaririCode\AsyncPrimitives\Contract\MetricsCollector;
+ * use KaririCode\AsyncPrimitives\Core\Monitor\InMemoryMetricsCollector;
+ *
+ * $charge = static function (MetricsCollector $metrics, int $cents): void {
  *     $started = hrtime(true);
- *     // ... the operation ...
+ *     // the call to the payment provider goes here
  *     $metrics->recordLatency('payments.charge', (hrtime(true) - $started) / 1e6);
- *     $metrics->increment('payments.charged');
- *     $metrics->gauge('payments.in_flight', $inFlight);
+ *     $metrics->increment('payments.charged_cents', $cents);
+ * };
+ *
+ * $metrics = new InMemoryMetricsCollector();
+ * $charge($metrics, 990);
+ * $charge($metrics, 1500);
+ *
+ * assert($metrics->snapshot()->counters['payments.charged_cents'] === 2490);
+ * ```
  *
  * References: Prometheus, "Metric and label naming"; OpenTelemetry metrics
  * API.

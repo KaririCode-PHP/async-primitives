@@ -8,12 +8,16 @@ use KaririCode\AsyncPrimitives\Core\Retry\BackoffRetryPolicy;
 use KaririCode\AsyncPrimitives\Core\Retry\FixedBackoff;
 use KaririCode\AsyncPrimitives\Core\Retry\RetryConfiguration;
 use KaririCode\AsyncPrimitives\Core\Retry\RetryExecutor;
+use KaririCode\AsyncPrimitives\Core\Timeout\TimeoutExecutor;
 use KaririCode\AsyncPrimitives\Exception\RetryFailedException;
+use KaririCode\AsyncPrimitives\Exception\TimeoutException;
 use KaririCode\Contract\Exception\Configuration;
 use KaririCode\Contract\Exception\ResourceExhausted;
 use KaririCode\Contract\Resilience\CallNotPermittedException;
 use KaririCode\Contract\Resilience\RetryPolicy;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RequiresFunction;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -41,12 +45,42 @@ final class BackoffRetryPolicyTest extends TestCase
         self::assertFalse($policy->shouldRetry($error, 3), 'three calls made: the budget is spent');
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function aNonRuntimeFamilyIsNeverRetried(): void
     {
         $policy = BackoffRetryPolicy::default();
 
         self::assertFalse($policy->shouldRetry(new class ('bad setting') extends \LogicException implements Configuration {}, 1));
+    }
+
+    #[RequiresFunction('pcntl_alarm')]
+    #[Group('fail-closed')]
+    #[Test]
+    public function aVeryLongRetryAfterIsWaitedForInsteadOfRetriedAtOnce(): void
+    {
+        $calls = 0;
+
+        try {
+            (new TimeoutExecutor())->execute(static function () use (&$calls): void {
+                RetryExecutor::run(static function () use (&$calls): int {
+                    return ++$calls > 3 ? $calls : throw self::refusedFor(4_295);
+                }, BackoffRetryPolicy::default());
+            }, 1.0);
+            self::fail('the wait is still running after a second');
+        } catch (TimeoutException $interrupted) {
+            self::assertSame(1200, $interrupted->getCode());
+        }
+
+        self::assertSame(1, $calls, 'the refusing service is not called again before its time');
+    }
+
+    #[Test]
+    public function aRetryAfterBeyondTheIntegerRangeIsHeldAtTheLongestDelay(): void
+    {
+        $delay = BackoffRetryPolicy::default()->delayMilliseconds(self::refusedFor(\PHP_INT_MAX), 1);
+
+        self::assertSame(intdiv(\PHP_INT_MAX, 1_000) * 1_000, $delay);
     }
 
     #[Test]
@@ -126,5 +160,15 @@ final class BackoffRetryPolicyTest extends TestCase
             self::assertSame(2, $calls);
             self::assertSame('still failing', $exception->getPrevious()?->getMessage());
         }
+    }
+
+    private static function refusedFor(int $retryAfterSeconds): CallNotPermittedException
+    {
+        return new class ($retryAfterSeconds) extends \RuntimeException implements CallNotPermittedException {
+            public function __construct(public readonly ?int $retryAfterSeconds)
+            {
+                parent::__construct('circuit open');
+            }
+        };
     }
 }

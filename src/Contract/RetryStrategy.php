@@ -21,7 +21,23 @@ namespace KaririCode\AsyncPrimitives\Contract;
  *
  * Example:
  *
- *     $rates = $retry->execute(static fn (): array => $client->fetchRates(), maxAttempts: 4);
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\Retry\FixedBackoff;
+ * use KaririCode\AsyncPrimitives\Core\Retry\RetryExecutor;
+ *
+ * $retry = new RetryExecutor(new FixedBackoff(10));
+ * $calls = 0;
+ *
+ * $rate = $retry->execute(static function () use (&$calls): float {
+ *     if (++$calls < 3) {
+ *         throw new \RuntimeException('rate service busy');
+ *     }
+ *
+ *     return 5.42;
+ * }, maxAttempts: 4);
+ *
+ * assert($rate === 5.42 && $calls === 3);
+ * ```
  *
  * References: ADR-004 (Contract Retry Policy); kariricode/contract
  * Resilience\RetryPolicy.
@@ -45,8 +61,9 @@ interface RetryStrategy
      * @return TResult Operation result on success
      *
      * @throws \KaririCode\AsyncPrimitives\Exception\RetryFailedException
-     *     When retriable failures use up the attempts; a failure that is not
-     *     worth retrying propagates unchanged
+     *     When retriable failures use up two attempts or more; a failure that
+     *     is not worth retrying, and any failure when $maxAttempts is 1,
+     *     propagates unchanged
      */
     public function execute(callable $operation, int $maxAttempts = 3): mixed;
 }

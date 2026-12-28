@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\AsyncPrimitives\Tests\Unit\Core\EventLoop;
 
 use KaririCode\AsyncPrimitives\Core\EventLoop\NativeRuntime;
+use KaririCode\AsyncPrimitives\Core\Timeout\TimeoutExecutor;
+use KaririCode\AsyncPrimitives\Exception\TimeoutException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RequiresFunction;
 use PHPUnit\Framework\Attributes\Test;
@@ -45,6 +47,21 @@ final class NativeRuntimeTest extends TestCase
         (new NativeRuntime())->sleep(30);
 
         self::assertGreaterThanOrEqual(0.03, (hrtime(true) - $started) / 1e9);
+    }
+
+    #[RequiresFunction('pcntl_alarm')]
+    #[Test]
+    public function aVeryLongTimeIsWaitedForAndDoesNotWrapAround(): void
+    {
+        // 4 294 968 ms is the first time whose microseconds pass 32 bits
+        foreach ([4_294_968, \PHP_INT_MAX] as $milliseconds) {
+            try {
+                (new TimeoutExecutor())->execute(static fn() => (new NativeRuntime())->sleep($milliseconds), 1.0);
+                self::fail(\sprintf('%d ms are still running after a second', $milliseconds));
+            } catch (TimeoutException $interrupted) {
+                self::assertSame(1200, $interrupted->getCode());
+            }
+        }
     }
 
     #[Test]

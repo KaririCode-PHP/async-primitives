@@ -24,11 +24,16 @@ use Psr\Clock\ClockInterface;
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Core\Clock\SystemClock;
- *     use KaririCode\AsyncPrimitives\Core\Monitor\InMemoryMetricsCollector;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\Clock\SystemClock;
  *
- *     // Production reads the system clock; tests pass a PSR-20 clock they control
- *     $metrics = new InMemoryMetricsCollector(new SystemClock(new \DateTimeZone('UTC')));
+ * $clock = new SystemClock(new DateTimeZone('UTC'));
+ * $before = time();
+ * $now = $clock->now();
+ *
+ * assert($now->getTimezone()->getName() === 'UTC');
+ * assert($now->getTimestamp() >= $before);
+ * ```
  *
  * References: ADR-006 (Time and Randomness); PHP-FIG PSR-20.
  *

@@ -35,12 +35,21 @@ use KaririCode\AsyncPrimitives\Core\Timeout\TimeoutExecutor;
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Integration\ArfaBridge;
- *     use KaririCode\AsyncPrimitives\Core\Retry\ExponentialBackoff;
- *     use KaririCode\AsyncPrimitives\Core\Retry\RetryConfiguration;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\Retry\FixedBackoff;
+ * use KaririCode\AsyncPrimitives\Core\Retry\RetryConfiguration;
+ * use KaririCode\AsyncPrimitives\Integration\ArfaBridge;
  *
- *     $bridge = new ArfaBridge(new RetryConfiguration(new ExponentialBackoff(), maxAttempts: 3));
- *     $rates = $bridge->execute('rates.fetch', static fn (): array => $client->fetchRates(), timeoutSec: 2.0);
+ * $bridge = new ArfaBridge(new RetryConfiguration(new FixedBackoff(10), maxAttempts: 3));
+ * $calls = 0;
+ *
+ * $rate = $bridge->execute('rates.fetch', static function () use (&$calls): float {
+ *     return ++$calls === 1 ? throw new \RuntimeException('busy') : 5.42;
+ * }, timeoutSec: 2.0);
+ *
+ * assert($rate === 5.42 && $calls === 2);
+ * assert($bridge->metrics->snapshot()->counters === ['rates.fetch.success' => 1]);
+ * ```
  *
  * References: ADR-004 (Contract Retry Policy); ADR-006 (Time and
  * Randomness); ADR-009 (Timeouts).

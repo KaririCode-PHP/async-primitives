@@ -22,12 +22,18 @@ use KaririCode\AsyncPrimitives\Exception\RetryFailedException;
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Core\Promise\PromiseFallback;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\Promise\PromiseFallback;
  *
- *     $rates = PromiseFallback::withFallbacks(
- *         static fn (): array => $primary->fetchRates(),
- *         [static fn (): array => $mirror->fetchRates(), static fn (): array => $cache->lastKnownRates()],
- *     ); // RetryFailedException when every option failed
+ * $down = static fn (): float => throw new \RuntimeException('rate service down');
+ *
+ * $rate = PromiseFallback::withFallbacks($down, [
+ *     $down,                         // the mirror
+ *     static fn (): float => 5.40,   // the last known rate
+ * ]);
+ *
+ * assert($rate === 5.40);
+ * ```
  *
  * References: ADR-007 (Exceptions and the AP code block); ADR-003
  * (callables, not promise types); Nygard, Release It! (2nd ed.), ch. 5;

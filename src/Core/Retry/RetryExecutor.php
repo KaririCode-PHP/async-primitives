@@ -6,21 +6,25 @@ namespace KaririCode\AsyncPrimitives\Core\Retry;
 
 use KaririCode\AsyncPrimitives\Contract\BackoffStrategy;
 use KaririCode\AsyncPrimitives\Contract\RetryStrategy;
+use KaririCode\AsyncPrimitives\Core\EventLoop\NativeRuntime;
 use KaririCode\AsyncPrimitives\Exception\RetryFailedException;
 use KaririCode\Contract\Resilience\RetryPolicy;
 
 /**
- * The retry loop: calls the operation, asks a RetryPolicy whether to call
- * again and how long to wait, and waits. execute() runs it with this
+ * Calls an operation again after a temporary failure, so a lost connection or a
+ * busy service does not fail the work: a RetryPolicy says whether to call again and
+ * how long to wait. execute() runs it with this
  * executor's backoff and classification; run() takes any implementation of
  * kariricode/contract's RetryPolicy.
  *
  * A failure that is not worth retrying (a Validation failure, a TypeError)
  * propagates as it was thrown, so an edge still maps its family; a retriable
- * failure that outlasts the budget ends in RetryFailedException (1000),
- * whose previous is the last failure.
+ * failure that outlasts the retries ends in RetryFailedException (1000),
+ * whose previous is the last failure. With maxAttempts 1 nothing is retried,
+ * so a retriable failure propagates as it was thrown too.
  *
- * Preconditions: maxAttempts is at least 1 (InvalidConfigurationException
+ * Preconditions: the operation may run more than once without harm, also after a
+ * time limit; maxAttempts is at least 1 (InvalidConfigurationException
  * 1450 otherwise); a policy is stateless, as the contract requires, and
  * returns a delay of 0 or more (a negative one is treated as 0).
  *
@@ -28,15 +32,23 @@ use KaririCode\Contract\Resilience\RetryPolicy;
  * concurrent callers unless the backoff is decorrelated jitter.
  *
  * Side effects: runs the operation repeatedly and blocks between attempts
- * with usleep(); under an event loop, wait on a timer instead.
+ * through NativeRuntime::sleep(); under an event loop, wait on a timer instead.
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Core\Retry\ExponentialBackoff;
- *     use KaririCode\AsyncPrimitives\Core\Retry\RetryExecutor;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\Retry\ExponentialBackoff;
+ * use KaririCode\AsyncPrimitives\Core\Retry\RetryExecutor;
  *
- *     $retry = new RetryExecutor(new ExponentialBackoff(baseDelayMs: 100, maxDelayMs: 2_000));
- *     $rates = $retry->execute(static fn (): array => $client->fetchRates(), maxAttempts: 4); // RetryFailedException after 4 failures
+ * $retry = new RetryExecutor(new ExponentialBackoff(baseDelayMs: 5, maxDelayMs: 20));
+ * $calls = 0;
+ *
+ * $status = $retry->execute(static function () use (&$calls): string {
+ *     return ++$calls < 3 ? throw new \RuntimeException('gateway busy') : 'captured';
+ * }, maxAttempts: 4);
+ *
+ * assert($status === 'captured' && $calls === 3);
+ * ```
  *
  * References: ADR-004 (Contract Retry Policy); ADR-011 (retry by
  * category); ADR-013 (the instruction lane); kariricode/contract
@@ -95,9 +107,10 @@ final readonly class RetryExecutor implements RetryStrategy
      *
      * @return TResult
      *
-     * @throws RetryFailedException when retriable failures use up the policy's budget; the last
-     *                              one is its previous. A failure the policy never retries is
-     *                              rethrown as it was thrown, so its family survives.
+     * @throws RetryFailedException when retriable failures use up a budget of two calls or more;
+     *                              the last one is its previous. A failure the policy does not
+     *                              retry after a first call, which is every failure when the
+     *                              budget is one call, is rethrown as it was thrown.
      */
     public static function run(callable $operation, RetryPolicy $policy): mixed
     {
@@ -111,7 +124,7 @@ final readonly class RetryExecutor implements RetryStrategy
                 }
 
                 // Blocks this process; under an event loop wait on a timer instead
-                usleep(max(0, $policy->delayMilliseconds($error, $attempt)) * 1_000);
+                (new NativeRuntime())->sleep($policy->delayMilliseconds($error, $attempt));
             }
         }
     }

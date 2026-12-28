@@ -22,12 +22,22 @@ namespace KaririCode\AsyncPrimitives\Core\Process;
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Core\Process\GracefulShutdown;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\Process\GracefulShutdown;
  *
- *     $shutdown = new GracefulShutdown(); // listens for SIGTERM and SIGINT
- *     while (!$shutdown->isShutdownRequested()) {
- *         $worker->processOne();
+ * $shutdown = new GracefulShutdown();   // listens for SIGTERM and SIGINT, with ext-pcntl
+ * $processed = [];
+ *
+ * foreach (['order-1', 'order-2', 'order-3'] as $order) {
+ *     if ($shutdown->isShutdownRequested()) {
+ *         break;
  *     }
+ *     $processed[] = $order;
+ *     $shutdown->requestShutdown();   // what a SIGTERM during this order would do
+ * }
+ *
+ * assert($processed === ['order-1']);
+ * ```
  *
  * References: GNU C Library manual, "Termination Signals"; Kubernetes, "Pod
  * Lifecycle: termination of Pods".

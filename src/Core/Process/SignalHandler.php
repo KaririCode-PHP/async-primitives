@@ -26,11 +26,23 @@ use KaririCode\AsyncPrimitives\Exception\ProcessSignalException;
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Core\Process\SignalHandler;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\Process\SignalHandler;
  *
- *     (new SignalHandler())
- *         ->on(SIGHUP, static fn () => $config->reload())
- *         ->on(SIGUSR1, static fn () => $logger->info('alive'));
+ * $heard = [];
+ * new SignalHandler()
+ *     ->on(SIGUSR1, static function () use (&$heard): void {
+ *         $heard[] = 'reload';
+ *     })
+ *     ->on(SIGUSR1, static function () use (&$heard): void {
+ *         $heard[] = 'log';
+ *     });
+ *
+ * posix_kill(posix_getpid(), SIGUSR1);
+ * pcntl_signal_dispatch();
+ *
+ * assert($heard === ['reload', 'log']);
+ * ```
  *
  * References: ADR-007 (Exceptions and the AP code block); PHP manual,
  * pcntl_signal() and pcntl_async_signals(); signal(7).

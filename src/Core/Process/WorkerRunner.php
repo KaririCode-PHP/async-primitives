@@ -29,15 +29,22 @@ use KaririCode\AsyncPrimitives\Exception\InvalidConfigurationException;
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Core\Process\WorkerRunner;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\Process\WorkerRunner;
  *
- *     $runner = new WorkerRunner(sleepMs: 100, maxIterations: 10_000);
- *     $runner->run(static function (int $iteration) use ($queue): bool {
- *         $queue->processNext();
+ * $queue = ['order-1', 'order-2'];
+ * $sent = [];
  *
- *         return true; // false stops the runner
- *     });
- *     printf("%.1f ticks/s\n", $runner->throughput->opsPerSecond());
+ * $runner = new WorkerRunner(sleepMs: 10, maxIterations: 100);
+ * $runner->run(static function () use (&$queue, &$sent): bool {
+ *     $sent[] = array_shift($queue);
+ *
+ *     return $queue !== [];   // false stops the runner
+ * });
+ *
+ * assert($sent === ['order-1', 'order-2']);
+ * assert($runner->iterations === 2 && $runner->throughput->totalInWindow() === 2);
+ * ```
  *
  * References: ADR-003 (Position in the dependency graph); Kubernetes, "Pod
  * Lifecycle: termination of Pods".

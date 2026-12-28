@@ -11,6 +11,7 @@ use KaririCode\AsyncPrimitives\Core\Pool\PoolStatistics;
 use KaririCode\AsyncPrimitives\Exception\PoolExhaustedException;
 use KaririCode\AsyncPrimitives\Tests\Fixture\FakeResource;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -88,6 +89,7 @@ final class GenericPoolTest extends TestCase
         self::assertSame(1, $resource->resetCount());
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function exhaustedPoolThrowsException(): void
     {
@@ -103,6 +105,7 @@ final class GenericPoolTest extends TestCase
         $pool->acquire();
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function unhealthyResourceIsDestroyedOnAcquire(): void
     {

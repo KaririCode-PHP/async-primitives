@@ -25,15 +25,22 @@ use KaririCode\AsyncPrimitives\Core\Retry\RetryExecutor;
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Core\Promise\PromiseRetry;
- *     use KaririCode\AsyncPrimitives\Core\Retry\FixedBackoff;
- *     use KaririCode\AsyncPrimitives\Core\Retry\RetryConfiguration;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\Promise\PromiseRetry;
+ * use KaririCode\AsyncPrimitives\Core\Retry\FixedBackoff;
+ * use KaririCode\AsyncPrimitives\Core\Retry\RetryConfiguration;
  *
- *     $rates = PromiseRetry::execute(
- *         static fn (): array => $client->fetchRates(),
- *         new RetryConfiguration(new FixedBackoff(200), maxAttempts: 3),
- *         timeoutSec: 2.0, // per attempt
- *     );
+ * $calls = 0;
+ * $rate = PromiseRetry::execute(
+ *     static function () use (&$calls): float {
+ *         return ++$calls === 1 ? throw new \RuntimeException('busy') : 5.42;
+ *     },
+ *     new RetryConfiguration(new FixedBackoff(10), maxAttempts: 3),
+ *     timeoutSec: 2.0,   // for each attempt
+ * );
+ *
+ * assert($rate === 5.42 && $calls === 2);
+ * ```
  *
  * References: ADR-004 (Contract Retry Policy); ADR-009 (Timeouts); ADR-003
  * (callables, not promise types); ADR-011, ADR-012.

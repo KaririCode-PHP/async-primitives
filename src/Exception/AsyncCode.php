@@ -29,11 +29,15 @@ use KaririCode\Exception\ErrorCode;
  *
  * Example:
  *
- *     try {
- *         $connection = $pool->acquire();
- *     } catch (PoolExhaustedException $e) {
- *         $e->errorCode;   // AsyncCode::PoolExhausted (1100)
- *     }
+ * ```php
+ * use KaririCode\AsyncPrimitives\Exception\AsyncCode;
+ *
+ * $code = AsyncCode::PoolExhausted;
+ *
+ * assert($code->value === 1100);
+ * assert(AsyncCode::prefix() === 'AP');
+ * assert(AsyncCode::tryFrom(1200) === AsyncCode::TimeoutExceeded);
+ * ```
  *
  * References: KaririCode Spec V4.3.3 §8.4; kariricode/exception ErrorCode
  * and CODE-BLOCKS.md; ADR-007.

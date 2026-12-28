@@ -32,10 +32,20 @@ use KaririCode\Exception\Failure;
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Core\Retry\BackoffRetryPolicy;
- *     use KaririCode\AsyncPrimitives\Core\Retry\RetryExecutor;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\Retry\BackoffRetryPolicy;
+ * use KaririCode\AsyncPrimitives\Core\Retry\LinearBackoff;
+ * use KaririCode\AsyncPrimitives\Core\Retry\RetryConfiguration;
  *
- *     $rates = RetryExecutor::run(static fn (): array => $client->fetchRates(), BackoffRetryPolicy::default());
+ * $policy = new BackoffRetryPolicy(
+ *     new RetryConfiguration(new LinearBackoff(baseDelayMs: 200), maxAttempts: 3),
+ * );
+ * $busy = new \RuntimeException('busy');
+ *
+ * assert($policy->shouldRetry($busy, 2) && !$policy->shouldRetry($busy, 3));
+ * assert($policy->delayMilliseconds($busy, 2) === 400);
+ * assert(!$policy->shouldRetry(new \LogicException('bad argument'), 1));
+ * ```
  *
  * References: ADR-004 (Contract Retry Policy), ADR-011 (retry by
  * category); kariricode/contract Resilience\RetryPolicy,
@@ -73,7 +83,7 @@ final readonly class BackoffRetryPolicy implements RetryPolicy
         $retryAfterSeconds = Failure::of($error)->retryAfterSeconds;
 
         if ($retryAfterSeconds !== null) {
-            $delay = max($delay, $retryAfterSeconds * 1_000);
+            $delay = max($delay, min($retryAfterSeconds, intdiv(\PHP_INT_MAX, 1_000)) * 1_000);
         }
 
         return max(0, $delay);

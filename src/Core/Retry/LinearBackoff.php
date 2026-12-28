@@ -22,9 +22,15 @@ use KaririCode\AsyncPrimitives\Exception\InvalidConfigurationException;
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Core\Retry\LinearBackoff;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\Retry\LinearBackoff;
  *
- *     $backoff = new LinearBackoff(baseDelayMs: 200, maxDelayMs: 2_000); // 200, 400, 600 ms … capped at 2 s
+ * $backoff = new LinearBackoff(baseDelayMs: 200, maxDelayMs: 500);
+ *
+ * assert($backoff->calculateDelay(1) === 200);
+ * assert($backoff->calculateDelay(2) === 400);
+ * assert($backoff->calculateDelay(3) === 500);
+ * ```
  *
  * References: ADR-004 (Contract Retry Policy).
  *

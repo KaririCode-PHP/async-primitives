@@ -19,8 +19,19 @@ use KaririCode\AsyncPrimitives\Contract\MetricsSnapshot;
  *
  * Example:
  *
- *     $snapshot = $metrics->snapshot(); // frozen at $snapshot->capturedAt
- *     $exporter->export($snapshot->counters, $snapshot->gauges, $snapshot->latencies);
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\Monitor\InMemoryMetricsSnapshot;
+ *
+ * $snapshot = new InMemoryMetricsSnapshot(
+ *     latencies: ['checkout' => 182.0],
+ *     counters: ['orders.placed' => 7],
+ *     gauges: ['queue.depth' => 3],
+ *     capturedAt: new DateTimeImmutable('2026-03-05 12:00:00 UTC'),
+ * );
+ *
+ * assert($snapshot->latencies['checkout'] === 182.0);
+ * assert($snapshot->capturedAt->format('H:i') === '12:00');
+ * ```
  *
  * References: ADR-002 (readonly vs final class + private(set)).
  *

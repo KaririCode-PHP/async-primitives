@@ -8,7 +8,7 @@ use KaririCode\AsyncPrimitives\Contract\AsyncRuntime;
 
 /**
  * The runtime of plain PHP, without a loop or coroutines: it waits with
- * usleep() and runs a timer inline once its delay has passed. Always
+ * time_nanosleep() and runs a timer inline once its delay has passed. Always
  * available, so RuntimeRegistry falls back to it.
  *
  * Preconditions: sleep() and delay() block the whole process, in
@@ -19,21 +19,27 @@ use KaririCode\AsyncPrimitives\Contract\AsyncRuntime;
  * Thread-safety: process-wide by nature: there is no loop to share; its
  * pending-timer bookkeeping lives in the instance.
  *
- * Side effects: sleep() and delay() block the process with usleep(); delay()
+ * Side effects: sleep() and delay() block the process with time_nanosleep(); delay()
  * then runs the callback inline — without a loop there is nothing to defer
  * to — unless a signal handler cancelled it meanwhile.
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Core\EventLoop\NativeRuntime;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Core\EventLoop\NativeRuntime;
  *
- *     $runtime = new NativeRuntime();
- *     $runtime->sleep(250); // blocks the process for 250 ms: there is no loop to yield to
+ * $runtime = new NativeRuntime();
+ * $started = hrtime(true);
+ * $runtime->sleep(20);   // blocks the process: there is no loop to yield to
  *
- * References: ADR-003 (Position in the dependency graph); PHP manual,
- * usleep().
+ * assert((hrtime(true) - $started) / 1e6 >= 19.0);
+ * assert($runtime->name === 'native' && !$runtime->supportsCoroutines());
+ * ```
  *
- * @see https://www.php.net/manual/en/function.usleep.php
+ * References: ADR-003 (Position in the dependency graph); ADR-004 (Contract
+ * Retry Policy); PHP manual, time_nanosleep().
+ *
+ * @see https://www.php.net/manual/en/function.time-nanosleep.php
  *
  * @since 4.0.0
  *
@@ -74,7 +80,8 @@ final class NativeRuntime implements AsyncRuntime
     public function sleep(int $milliseconds): void
     {
         if ($milliseconds > 0) {
-            usleep($milliseconds * 1_000);
+            // Not usleep(): it keeps 32 bits of microseconds, so a wait above 71 minutes would wrap around
+            time_nanosleep(intdiv($milliseconds, 1_000), $milliseconds % 1_000 * 1_000_000);
         }
     }
 
@@ -87,7 +94,7 @@ final class NativeRuntime implements AsyncRuntime
         // Without a loop there is nothing to defer to: wait, then run inline
         $this->sleep($milliseconds);
 
-        // A signal handler may cancel the timer while usleep() is blocked
+        // A signal handler may cancel the timer while time_nanosleep() is blocked
         if (isset($this->pendingTimers[$id])) {
             unset($this->pendingTimers[$id]);
             $callback();

@@ -20,10 +20,22 @@ use KaririCode\AsyncPrimitives\Contract\PoolableResource;
  *
  * Example:
  *
- *     use KaririCode\AsyncPrimitives\Core\Pool\DefaultHealthChecker;
- *     use KaririCode\AsyncPrimitives\Core\Pool\GenericPool;
+ * ```php
+ * use KaririCode\AsyncPrimitives\Contract\PoolableResource;
+ * use KaririCode\AsyncPrimitives\Core\Pool\DefaultHealthChecker;
  *
- *     $pool = new GenericPool(static fn (): DatabaseConnection => DatabaseConnection::open($dsn), healthChecker: new DefaultHealthChecker());
+ * $broken = new class implements PoolableResource {
+ *     public string $id = 'db-1';
+ *     public function isHealthy(): bool
+ *     {
+ *         throw new \RuntimeException('server has gone away');
+ *     }
+ *     public function reset(): void {}
+ *     public function close(): void {}
+ * };
+ *
+ * assert(new DefaultHealthChecker()->check($broken) === false);
+ * ```
  *
  * References: ADR-010 (Pool lending rules).
  *

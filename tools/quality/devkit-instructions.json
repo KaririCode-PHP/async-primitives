@@ -3,19 +3,19 @@
     "php_version": "8.4.28",
     "lanes": {
         "async-pool/jit": {
-            "instructions": 8348407,
+            "instructions": 8588405,
             "ratio": null
         },
         "async-pool/opcache": {
-            "instructions": 10995092,
+            "instructions": 11370092,
             "ratio": null
         },
         "async-retry/jit": {
-            "instructions": 3768423,
+            "instructions": 3799423,
             "ratio": null
         },
         "async-retry/opcache": {
-            "instructions": 4469096,
+            "instructions": 4538099,
             "ratio": null
         }
     }
