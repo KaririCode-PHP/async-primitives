@@ -8,6 +8,7 @@ use KaririCode\AsyncPrimitives\Core\Timeout\TimeoutConfiguration;
 use KaririCode\AsyncPrimitives\Core\Timeout\TimeoutExecutor;
 use KaririCode\AsyncPrimitives\Exception\TimeoutException;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresFunction;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -70,7 +71,7 @@ final class TimeoutAlarmTest extends TestCase
     }
 
     #[Test]
-    public function anOuterLimitThatRanOutDuringAnInnerCallStillFiresAtOnce(): void
+    public function anOuterLimitThatRunsOutDuringAnInnerCallInterruptsIt(): void
     {
         $executor = new TimeoutExecutor();
         $started = hrtime(true);
@@ -92,8 +93,8 @@ final class TimeoutAlarmTest extends TestCase
         }
 
         $elapsed = (hrtime(true) - $started) / 1e9;
-        self::assertGreaterThan(2.0, $elapsed, 're-armed for the 1 s minimum after the inner call');
-        self::assertLessThan(2.9, $elapsed, 'not for the inner call\'s duration on top');
+        self::assertGreaterThanOrEqual(1.0, $elapsed);
+        self::assertLessThan(1.2, $elapsed, 'the inner call does not hold the alarm back');
     }
 
     /** Seconds left on the alarm armed around the operation; the alarm is put back. */
@@ -103,5 +104,99 @@ final class TimeoutAlarmTest extends TestCase
         pcntl_alarm($left);
 
         return $left;
+    }
+
+    #[Group('fail-closed')]
+    #[Test]
+    public function aLongInnerLimitDoesNotPostponeTheOuterOne(): void
+    {
+        $inner = new TimeoutExecutor(new TimeoutConfiguration(message: 'inner'));
+        $started = hrtime(true);
+
+        try {
+            (new TimeoutExecutor(new TimeoutConfiguration(message: 'outer')))->execute(
+                static fn(): mixed => $inner->execute(self::busyFor(4.0), 3.0),
+                1.0,
+            );
+            self::fail('the outer limit did not interrupt');
+        } catch (TimeoutException $interrupted) {
+            self::assertSame(['outer', 1.0, false], [$interrupted->operation, $interrupted->limitSeconds, $interrupted->operationCompleted]);
+        }
+
+        self::assertLessThan(2.5, (hrtime(true) - $started) / 1e9);
+        self::assertSame(0, pcntl_alarm(0));
+    }
+
+    #[Group('fail-closed')]
+    #[Test]
+    public function manyShortInnerLimitsDoNotKeepTheOuterOneFromInterrupting(): void
+    {
+        $inner = new TimeoutExecutor(new TimeoutConfiguration(message: 'inner'));
+
+        try {
+            (new TimeoutExecutor(new TimeoutConfiguration(message: 'outer')))->execute(static function () use ($inner): void {
+                for ($call = 0; $call < 40; ++$call) {
+                    $inner->execute(self::busyFor(0.1), 2.0);
+                }
+            }, 1.0);
+            self::fail('the outer limit did not interrupt');
+        } catch (TimeoutException $interrupted) {
+            self::assertSame(['outer', false], [$interrupted->operation, $interrupted->operationCompleted]);
+        }
+    }
+
+    #[Test]
+    public function anInnerLimitThatRunsOutFirstReportsItselfAndLeavesTheOuterAlarm(): void
+    {
+        $inner = new TimeoutExecutor(new TimeoutConfiguration(message: 'inner'));
+
+        $seen = (new TimeoutExecutor(new TimeoutConfiguration(message: 'outer')))->execute(static function () use ($inner): array {
+            try {
+                $inner->execute(self::busyFor(3.0), 1.0);
+            } catch (TimeoutException $interrupted) {
+                return [$interrupted->operation, pcntl_alarm(0)];
+            }
+
+            return [];
+        }, 30.0);
+
+        self::assertSame('inner', $seen[0] ?? null);
+        self::assertEqualsWithDelta(29, $seen[1] ?? 0, 1);
+    }
+
+    #[Test]
+    public function anAlarmOfTheApplicationRingsInTimeAndTheLimitStillHolds(): void
+    {
+        $rang = [];
+        $started = hrtime(true);
+        $previousHandler = pcntl_signal_get_handler(\SIGALRM);
+        pcntl_signal(\SIGALRM, static function (int $signal) use (&$rang, $started): void {
+            $rang[] = [$signal, round((hrtime(true) - $started) / 1e9)];
+        });
+        pcntl_alarm(1);
+
+        try {
+            (new TimeoutExecutor())->execute(self::busyFor(5.0), 2.0);
+            self::fail('the limit did not interrupt');
+        } catch (TimeoutException $interrupted) {
+            self::assertSame(2.0, $interrupted->limitSeconds);
+        } finally {
+            pcntl_alarm(0);
+            pcntl_signal(\SIGALRM, $previousHandler);
+        }
+
+        self::assertSame([[\SIGALRM, 1.0]], $rang);
+    }
+
+    /** Work that a signal can interrupt between two instructions. */
+    private static function busyFor(float $seconds): \Closure
+    {
+        return static function () use ($seconds): void {
+            $until = hrtime(true) + $seconds * 1e9;
+
+            while (hrtime(true) < $until) {
+                usleep(1_000);
+            }
+        };
     }
 }

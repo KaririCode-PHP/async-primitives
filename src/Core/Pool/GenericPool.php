@@ -90,9 +90,12 @@ final class GenericPool implements Pool
      * Open resources in any state: idle, on loan, or inside a check, a reset or a close. Weak, so the
      * place of one that was lost with an abandoned fiber is free again without a finally on each borrow.
      *
-     * @var \WeakMap<object, mixed> Each open resource, with true
+     * @var \WeakMap<object, mixed> Each open resource, with the value of $closings when its factory call began
      */
     private \WeakMap $open;
+
+    /** How often close() has run: a resource that was opened before the last time is closed when it comes back */
+    private int $closings = 0;
 
     /** Factory calls that have not returned yet */
     private int $opening = 0;
@@ -167,6 +170,13 @@ final class GenericPool implements Pool
             return;
         }
 
+        // The pool may have closed while reset() suspended the fiber
+        if ($this->open[$resource] !== $this->closings) {
+            $this->destroyResource($resource);
+
+            return;
+        }
+
         $this->idle->enqueue([$resource, $this->now()]);
     }
 
@@ -181,6 +191,8 @@ final class GenericPool implements Pool
     #[\Override]
     public function close(): void
     {
+        ++$this->closings;
+
         // Taken off the loans first: a release() while one of them closes then does nothing
         $lent = $this->active;
         $this->active = [];
@@ -259,10 +271,11 @@ final class GenericPool implements Pool
     private function createResource(): PoolableResource
     {
         ++$this->opening;
+        $closings = $this->closings;
 
         try {
             $resource = ($this->factory)();
-            $this->open[$resource] = true;
+            $this->open[$resource] = $closings;
         } finally {
             // Not in a catch: a suspended fiber that is abandoned only runs its finally blocks
             --$this->opening;

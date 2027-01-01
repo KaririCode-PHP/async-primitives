@@ -435,6 +435,59 @@ final class GenericPoolLendingTest extends TestCase
         self::assertSame([0, 2], [$pool->size, $pool->statistics->totalDestroyed]);
     }
 
+    #[Group('fail-closed')]
+    #[Test]
+    public function aResourceThatComesBackToAPoolClosedMeanwhileIsClosed(): void
+    {
+        $pool = $this->pool(new PoolConfiguration(maxSize: 2));
+        $resource = $pool->acquire();
+        $resource->suspendIn('reset');
+        $releasing = new \Fiber(static fn() => $pool->release($resource));
+        $releasing->start();
+
+        $pool->close();
+        self::assertFalse($resource->isClosed(), 'close() cannot reach it inside reset()');
+        $releasing->resume();
+
+        self::assertTrue($resource->isClosed());
+        self::assertSame([0, 0], [$pool->size, $pool->idleCount]);
+    }
+
+    #[Test]
+    public function aResourceWhoseFactoryRanWhileThePoolClosedIsNotKept(): void
+    {
+        $pool = new GenericPool(function (): FakeResource {
+            \Fiber::suspend();
+
+            return $this->factory();
+        }, new PoolConfiguration(minSize: 0, maxSize: 1));
+        $opening = new \Fiber(static fn(): FakeResource => $pool->acquire());
+        $opening->start();
+        $pool->close();
+        $opening->resume();
+        $resource = $opening->getReturn();
+        self::assertInstanceOf(FakeResource::class, $resource);
+
+        $pool->release($resource);
+
+        self::assertTrue($resource->isClosed());
+        self::assertSame(0, $pool->size);
+    }
+
+    #[Test]
+    public function aPoolUsedAgainAfterCloseKeepsItsNewResources(): void
+    {
+        $pool = $this->pool(new PoolConfiguration(minSize: 0, maxSize: 1));
+        $pool->release($pool->acquire());
+        $pool->close();
+
+        $second = $pool->acquire();
+        $pool->release($second);
+
+        self::assertFalse($second->isClosed());
+        self::assertSame($second, $pool->acquire());
+    }
+
     #[Test]
     public function aWarmUpThatFailsClosesWhatItOpened(): void
     {

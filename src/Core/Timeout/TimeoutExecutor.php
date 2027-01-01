@@ -34,9 +34,9 @@ use KaririCode\AsyncPrimitives\Exception\TimeoutException;
  * 0.3 s limit interrupts after 1 s. An operation that catches \Throwable can
  * swallow the interruption.
  *
- * Thread-safety: immutable. SIGALRM is one per process: nested execute()
- * calls restore the outer alarm, and code inside a fiber never arms it,
- * since fibers would overwrite each other's alarm.
+ * Thread-safety: immutable. SIGALRM is one per process: of nested execute()
+ * calls, the limit that runs out first interrupts and reports, and code inside
+ * a fiber never arms it, since fibers would overwrite each other's alarm.
  *
  * Side effects: arms SIGALRM for the duration of the call with a temporary
  * handler, then restores the previous handler and re-arms an alarm that was
@@ -66,9 +66,6 @@ use KaririCode\AsyncPrimitives\Exception\TimeoutException;
  */
 final readonly class TimeoutExecutor
 {
-    /** alarm() takes an unsigned int; longer limits are held at about 68 years. */
-    private const float MAX_ALARM_SECONDS = 2_147_483_647.0;
-
     public function __construct(
         private TimeoutConfiguration $config = new TimeoutConfiguration(),
     ) {}
@@ -117,18 +114,16 @@ final readonly class TimeoutExecutor
      */
     private function executeWithAlarm(callable $operation, float $limit): mixed
     {
-        $outerAlarm = pcntl_alarm(0); // seconds left on an enclosing alarm, if any
+        $outerSecondsLeft = pcntl_alarm(0);
         $previousHandler = pcntl_signal_get_handler(\SIGALRM);
         $previousAsync = pcntl_async_signals(true);
-        $started = (int) hrtime(true);
-        $context = $this->config->message;
+        $alarm = new AlarmLimit(seconds: $limit, operation: $this->config->message, outerHandler: $previousHandler, outerSecondsLeft: $outerSecondsLeft);
 
-        pcntl_signal(\SIGALRM, static function () use ($limit, $context): void {
-            throw TimeoutException::exceeded($limit, $context);
-        });
-        pcntl_alarm((int) min(ceil($limit), self::MAX_ALARM_SECONDS));
+        pcntl_signal(\SIGALRM, $alarm->ring(...));
 
         try {
+            $alarm->arm();
+
             return $operation();
         } finally {
             // Ignored first, so a late alarm cannot interrupt the cleanup; this also drops a pending one
@@ -137,10 +132,7 @@ final readonly class TimeoutExecutor
             /** @psalm-suppress MixedArgumentTypeCoercion a handler pcntl returned is one pcntl_signal() accepted before; is_callable() cannot narrow it to the handler signature Psalm's stub of pcntl_signal() asks for (E-077) */
             pcntl_signal(\SIGALRM, self::restorable($previousHandler));
             pcntl_async_signals($previousAsync);
-
-            if ($outerAlarm > 0) {
-                pcntl_alarm(max(1, $outerAlarm - intdiv((int) hrtime(true) - $started, 1_000_000_000)));
-            }
+            $alarm->armOuter();
         }
     }
 
