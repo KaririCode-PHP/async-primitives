@@ -6,6 +6,23 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- A retry waits the whole delay. A signal that the process handles no longer ends the
+  wait, after which the operation was called again before the time the failure had
+  asked for. A signal handler that must end the wait throws. `NativeRuntime::sleep()`
+  still returns early, so a worker that gets SIGTERM between two jobs stops at once.
+
+### Fixed
+
+- Of nested time limits, the one that runs out first interrupts the operation and is
+  the one that the exception names. Before, a limit of 1 s around a limit of 5 s
+  interrupted after 5 s, and many short limits in a row could keep the outer one from
+  interrupting at all. An alarm that the application set itself also rings in time.
+- `GenericPool` closes a resource that comes back after the pool was closed, which
+  happens when `close()` runs while another fiber is inside `reset()` or the factory.
+  Before, it stayed open in the closed pool.
+
 ### Documentation
 
 - SECURITY.md has a section on the supply chain: the runtime dependencies, the locks and

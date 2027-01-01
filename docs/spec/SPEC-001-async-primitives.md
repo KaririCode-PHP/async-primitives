@@ -15,14 +15,14 @@ exception bases (ADR-001).
 
 ## 2. Types
 
-42 types in `src/`:
+43 types in `src/`, of which `AlarmLimit` is internal:
 
 | Namespace | Types |
 |---|---|
 | `Contract` | `AsyncRuntime`, `BackoffStrategy`, `HealthChecker`, `MetricsCollector`, `MetricsSnapshot`, `Pool`, `PoolableResource`, `RetryStrategy` |
 | `Core\Retry` | `BackoffRetryPolicy`, `ExponentialBackoff`, `FixedBackoff`, `JitterMode`, `JitteredBackoff`, `LinearBackoff`, `RetryConfiguration`, `RetryExecutor` |
 | `Core\Pool` | `DefaultHealthChecker`, `GenericPool`, `PoolConfiguration`, `PoolStatistics` |
-| `Core\Timeout` | `TimeoutConfiguration`, `TimeoutExecutor` |
+| `Core\Timeout` | `AlarmLimit`, `TimeoutConfiguration`, `TimeoutExecutor` |
 | `Core\Promise` | `PromiseFallback`, `PromiseRetry`, `PromiseTimeout` |
 | `Core\Monitor` | `InMemoryMetricsCollector`, `InMemoryMetricsSnapshot`, `LatencyTracker`, `ThroughputCalculator` |
 | `Core\EventLoop` | `NativeRuntime`, `RuntimeRegistry` |
@@ -80,9 +80,12 @@ number ≥ 1 and a jitter factor outside [0, 1] (1450).
 2. With `pcntl_alarm` and `pcntl_async_signals`, outside a fiber: the
    previous SIGALRM handler, async setting and pending alarm are saved; a
    handler that throws `TimeoutException::exceeded()` (1200) is installed;
-   `alarm(min(ceil(limit), 2^31 − 1))`. Cleanup ignores SIGALRM, cancels the
-   alarm, restores the handler and the async setting, and re-arms an
-   enclosing alarm with the seconds it has left (at least 1).
+   `alarm(min(ceil(limit), 2^31 − 1))`. Inside another limit, or an alarm of
+   the application that a function handles, the nearer of the two is armed,
+   and when the outer one runs out first its handler is called. Cleanup
+   ignores SIGALRM, cancels the alarm, restores the handler and the async
+   setting, and re-arms an enclosing alarm with the time it has left (at
+   least 1 second).
 3. Otherwise the operation runs uninterrupted.
 4. Either way, if `hrtime()` shows the call took longer than the limit,
    `TimeoutException::completedLate()` (1201), `$operationCompleted = true`.
@@ -104,7 +107,7 @@ number ≥ 1 and a jitter factor outside [0, 1] (1450).
   refers to the resource.
 - `release()`: only for a resource on loan (tracked by `spl_object_id()`);
   `reset()`, then idle with the current time; closed instead when `reset()`
-  throws.
+  throws, or when the pool was closed after the resource was opened.
 - `destroy()`: only for a resource on loan; closes it.
 - `close()`: closes every resource. Close failures are ignored. A warm-up whose
   factory throws closes what it opened and rethrows.

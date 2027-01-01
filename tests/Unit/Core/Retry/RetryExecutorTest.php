@@ -10,6 +10,7 @@ use KaririCode\AsyncPrimitives\Core\Retry\RetryConfiguration;
 use KaririCode\AsyncPrimitives\Core\Retry\RetryExecutor;
 use KaririCode\AsyncPrimitives\Exception\RetryFailedException;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\RequiresFunction;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -126,5 +127,31 @@ final class RetryExecutorTest extends TestCase
         self::assertTrue($config->shouldRetry(new \Exception()));
         self::assertFalse($config->shouldRetry(new \InvalidArgumentException()), 'a LogicException fails the same way again');
         self::assertFalse($config->shouldRetry(new \TypeError()), 'an engine Error is a bug, not a transient fault');
+    }
+
+    #[RequiresFunction('posix_kill')]
+    #[Test]
+    public function aHandledSignalDoesNotShortenTheWait(): void
+    {
+        $signals = 0;
+        $previousAsync = pcntl_async_signals(true);
+        pcntl_signal(\SIGUSR1, static function () use (&$signals): void {
+            ++$signals;
+        });
+        exec(\sprintf('(sleep 0.05; kill -USR1 %1$d; sleep 0.05; kill -USR1 %1$d) > /dev/null 2>&1 &', getmypid()));
+        $attempts = 0;
+        $started = hrtime(true);
+
+        try {
+            (new RetryExecutor(new FixedBackoff(400)))->execute(static function () use (&$attempts): int {
+                return ++$attempts > 1 ? $attempts : throw new \RuntimeException('transient');
+            });
+        } finally {
+            pcntl_signal(\SIGUSR1, \SIG_DFL);
+            pcntl_async_signals($previousAsync);
+        }
+
+        self::assertSame([2, 2], [$attempts, $signals]);
+        self::assertGreaterThanOrEqual(0.4, (hrtime(true) - $started) / 1e9);
     }
 }

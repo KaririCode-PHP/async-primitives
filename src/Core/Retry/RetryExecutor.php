@@ -124,8 +124,24 @@ final readonly class RetryExecutor implements RetryStrategy
                 }
 
                 // Blocks this process; under an event loop wait on a timer instead
-                (new NativeRuntime())->sleep($policy->delayMilliseconds($error, $attempt));
+                self::wait($policy->delayMilliseconds($error, $attempt));
             }
+        }
+    }
+
+    /**
+     * Waits the whole time. A signal the process handles ends one sleep(), and a
+     * call before the time the failure asked for would only be refused again. A
+     * handler that must end the wait throws.
+     */
+    private static function wait(int $milliseconds): void
+    {
+        $started = (int) hrtime(true);
+        $left = $milliseconds;
+
+        while ($left > 0) {
+            (new NativeRuntime())->sleep($left);
+            $left = $milliseconds - intdiv((int) hrtime(true) - $started, 1_000_000);
         }
     }
 }
